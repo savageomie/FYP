@@ -321,7 +321,66 @@ def run_robustness_pipeline(
         thresh_df.to_csv(output_dir / "robustness_threshold_results.csv", index=False)
         logger.info(f"[OK] Robustness threshold results saved to {output_dir}")
 
+    # 2. Between-donor consistency (computed from real per-donor AHBA matrices)
+    donor_df = run_donor_consistency(params=params, output_dir=output_dir)
+    if donor_df is not None:
+        logger.info(f"[OK] Donor consistency computed for {len(donor_df)} gene sets")
+
     return thresh_df
+
+
+def run_donor_consistency(
+    params: Optional[Dict[str, Any]] = None,
+    output_dir: Optional[Union[str, Path]] = None,
+    geneset_def: str = "catalog_5e8",
+) -> Optional[pd.DataFrame]:
+    """
+    Compute between-donor ICC(2,1) and mean pairwise r of each disorder's
+    regional score map, using the cached per-donor AHBA expression matrices.
+
+    Returns None (and writes nothing) when per-donor matrices are not cached:
+    no values are ever simulated.
+    """
+    from vulnmap.utils import load_cached_dataframe, load_cached_json
+
+    if params is None:
+        params = load_params()
+    if output_dir is None:
+        output_dir = get_project_root() / "data" / "processed"
+    output_dir = Path(output_dir)
+
+    cache_dir = get_project_root() / "data" / "interim"
+    parc = params.get("expression", {}).get("parcellation", "desikan_killiany")
+    donors = []
+    for i in range(6):
+        d = load_cached_dataframe(cache_dir, f"expression_{parc}_donor_{i}")
+        if d is not None:
+            donors.append(d)
+    if len(donors) < 2:
+        logger.warning("Per-donor expression matrices not cached; skipping donor consistency.")
+        return None
+
+    genesets = load_cached_json(cache_dir, "harmonized_genesets") or {}
+    rows = []
+    for key, genes in genesets.items():
+        disorder, gdef = key.split("__", 1) if "__" in key else (key, "unknown")
+        if gdef != geneset_def or len(genes) < params.get("genesets", {}).get("min_genes", 10):
+            continue
+        res = leave_one_donor_consistency(donors, genes)
+        rows.append({
+            "disorder": disorder,
+            "geneset_def": gdef,
+            "n_genes": len(genes),
+            "n_donors": len(donors),
+            "icc_2_1": res["icc"],
+            "mean_donor_r": res["mean_donor_r"],
+        })
+    if not rows:
+        return None
+    df = pd.DataFrame(rows).sort_values("icc_2_1", ascending=False)
+    df.to_csv(output_dir / "robustness_donor_results.csv", index=False)
+    df.to_parquet(output_dir / "robustness_donor_results.parquet", index=False)
+    return df
 
 
 def robustness_qc_report(results: pd.DataFrame) -> str:

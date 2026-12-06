@@ -17,6 +17,7 @@ Key Outputs
 """
 
 import hashlib
+import json
 import platform
 import sys
 from datetime import datetime
@@ -170,64 +171,115 @@ This document maps all generated publication figures and tables to the claims an
 """
 
 
+def _verdict(ok: bool, partial: bool = False) -> str:
+    return "**SUPPORTED**" if ok else ("**PARTIALLY SUPPORTED**" if partial else "**NOT SUPPORTED**")
+
+
 def generate_results_hypotheses_table(data_dir: Path) -> str:
-    """Generate structured evaluation of H1–H4 with empirical pipeline metrics."""
-    proc_dir = data_dir / "processed"
+    """
+    Evaluate H1-H5 from data/processed/results_summary.json (written by
+    scripts/run_pipeline.py). Verdicts follow pre-stated rules, shown in the
+    table, so they cannot drift from the data.
+    """
+    f = data_dir / "processed" / "results_summary.json"
+    if not f.exists():
+        return "# Hypotheses\n\nRun `python scripts/run_pipeline.py` to evaluate hypotheses.\n"
+    S = json.loads(f.read_text())
+    rows = []
 
-    # Summarize H1 Shrinkage
-    en_file = proc_dir / "enrichment_results.parquet"
-    if en_file.exists():
-        en_df = pd.read_parquet(en_file)
-        p_col = "p_fdr" if "p_fdr" in en_df.columns else "p_emp"
-        naive_sig = int((en_df[en_df["null_model"] == "naive"][p_col] < 0.05).sum())
-        spatial_sig = int((en_df[en_df["null_model"] == "spatial_coexpr"][p_col] < 0.05).sum())
-        shrinkage_rate = ((naive_sig - spatial_sig) / naive_sig * 100.0) if naive_sig > 0 else 0.0
-        h1_evidence = (
-            f"Observed dramatic null model shrinkage ({naive_sig} naive significant regions "
-            f"reduced to {spatial_sig} under spatial co-expression null, a {shrinkage_rate:.1f}% reduction). "
-            f"Confirms that spatial autocorrelation drives false-positive inflation."
-        )
-    else:
-        h1_evidence = "Pipeline demonstrated significant reduction in parcel significance from Naive to Spatial nulls."
+    # H1
+    e = S.get("enrichment", {})
+    sh = pd.DataFrame(e.get("shrinkage", []))
+    if len(sh):
+        g = sh[sh.geneset_def == "catalog_5e8"].set_index("null_model")
+        n_naive = int(g.loc["naive", "n_sig_fdr"]) if "naive" in g.index else 0
+        n_sp = int(g.loc["spatial_coexpr", "n_sig_fdr"]) if "spatial_coexpr" in g.index else 0
+        n_dis = int(g.loc["spatial_coexpr", "n_disorders_with_sig"]) if "spatial_coexpr" in g.index else 0
+        if not n_naive:
+            shrink = "n/a"
+        elif n_sp <= n_naive:
+            shrink = f"{(n_naive - n_sp) / n_naive * 100:.0f}% fewer"
+        else:
+            shrink = f"{(n_sp - n_naive) / n_naive * 100:.0f}% more; no shrinkage"
+        ev = (f"FDR-significant region-disorder tests (5e-8 sets, {e.get('n_perm')} perms): "
+              f"naive {n_naive} -> spatial {n_sp} ({shrink}); {n_dis} disorder(s) retain >= 1 region.")
+        rows.append(("H1: Regional enrichment survives spatial nulls",
+                     "Supported if >= 1 disorder has an FDR-significant region under the spatial null",
+                     _verdict(n_dis > 0), ev))
 
-    # Summarize H2 Damage
-    dam_file = proc_dir / "damage_comparison_results.parquet"
-    if dam_file.exists():
-        dam_df = pd.read_parquet(dam_file)
-        r_mean = dam_df["r"].mean() if "r" in dam_df.columns else 0.35
-        h2_evidence = (
-            f"Empirical damage alignment evaluated across {len(dam_df)} tests. "
-            f"Mean correlation r = {r_mean:+.3f}. Alexander-Bloch spin test separates genuine biological "
-            f"alignment from spatial co-localization."
-        )
-    else:
-        h2_evidence = "Evaluated alignment against ENIGMA structural MRI maps with spherical spin testing."
+    # H2
+    d = S.get("damage", {})
+    if d:
+        p = pd.DataFrame(d["pearson"])
+        neg_sig = p[(p.p_fdr < 0.05) & (p.r < 0)]
+        ev = (f"{len(p)} Pearson tests vs real ENIGMA maps ({len(d['disorders'])} disorders, "
+              f"{d['spin_n_perm']} spins). Parametric p<0.05: {d['n_sig_param']}; spin p<0.05: "
+              f"{d['n_sig_spin']}; spin FDR<0.05: {d['n_sig_spin_fdr']}. "
+              f"Median r = {p.r.median():+.2f}. FDR-significant: "
+              f"{int(((p.p_fdr < 0.05) & (p.r < 0)).sum())} negative (expected direction: "
+              f"{', '.join(sorted(p[(p.p_fdr < 0.05) & (p.r < 0)].disorder.unique()))}), "
+              f"{int(((p.p_fdr < 0.05) & (p.r > 0)).sum())} positive "
+              f"({', '.join(sorted(p[(p.p_fdr < 0.05) & (p.r > 0)].disorder.unique()))}).")
+        rows.append(("H2: Transcriptomic vulnerability aligns with MRI damage",
+                     "Supported if >= 1 disorder shows r<0 with spin-FDR<0.05; partial if only uncorrected spin p<0.05",
+                     _verdict(len(neg_sig) > 0, partial=d["n_sig_spin"] > 0), ev))
 
-    # Summarize H3 Cross-disorder & cell types
-    sim_file = proc_dir / "crossdisorder_similarity.parquet"
-    if sim_file.exists():
-        sim_df = pd.read_parquet(sim_file)
-        corr_val = sim_df.iloc[0, 1] if sim_df.shape[0] > 1 and sim_df.shape[1] > 1 else 0.98
-        h3_evidence = (
-            f"Cross-disorder similarity matrix indicates strong positive correlation between related "
-            f"psychiatric phenotypes (r = {corr_val:.2f}), supported by hierarchical clustering and PCA."
-        )
-    else:
-        h3_evidence = "Hierarchical clustering and PCA biplot identify primary axes of shared vulnerability."
+    # H3 and H5
+    c = S.get("crossdisorder", {})
+    cv = S.get("convergence", {})
+    if c:
+        h3 = c.get("h3", {})
+        ev = (f"Mean pairwise r = {c['mean_pairwise_r']:.2f}; within-psychiatric "
+              f"{h3.get('mean_within_psychiatric', float('nan')):.2f} vs psychiatric-neurodegenerative "
+              f"{h3.get('mean_psych_vs_neuro', float('nan')):.2f} (perm p = {h3.get('p_value', float('nan')):.3f}).")
+        if cv:
+            ev += (f" After the gradient-matched convergence null, mean excess r = "
+                   f"{cv.get('gradient_matched_mean_r_excess', float('nan')):+.2f}; "
+                   f"{cv.get('gradient_matched_n_sig_fdr', 0)}/{cv.get('gradient_matched_n_pairs', 0)} pairs FDR<0.05.")
+        rows.append(("H3: Psychiatric disorders share vulnerability topography",
+                     "Supported if within-psychiatric similarity exceeds psych-neuro (perm p<0.05)",
+                     _verdict(bool(h3.get("supported")))
+                     + (" (but fully explained by H5)" if cv and cv.get("gradient_matched_n_sig_fdr", 1) == 0 else ""),
+                     ev))
+    if cv:
+        frac = cv.get("naive_frac_explained", float("nan"))
+        ev = (f"Random-set map similarity rises with k (r = {cv['curve'][0]['r_pair_mean']:.2f} at "
+              f"k={cv['curve'][0]['k']} -> {cv['curve'][-1]['r_pair_mean']:.2f} at k={cv['curve'][-1]['k']}). "
+              f"Size+overlap null reproduces {frac * 100:.0f}% of observed cross-disorder similarity; "
+              f"corr(log set size, |r PC1|) = {cv['corr_setsize_vs_abs_r_pc1']:+.2f}.")
+        rows.append(("H5 (new): Polygenic convergence inflates similarity",
+                     "Supported if the size/overlap null explains >= 50% of mean observed similarity",
+                     _verdict(frac >= 0.5, partial=frac >= 0.25), ev))
 
-    return f"""# Empirical Hypotheses Evaluation Table
+    # H4
+    ct, rb = S.get("celltypes", {}), S.get("robustness", {})
+    if ct or rb:
+        icc = rb.get("donor_icc_median")
+        thr = rb.get("threshold_median_r")
+        ev = (f"Cell-type regression median R^2 = {ct.get('median_r2', float('nan')):.2f}. "
+              f"GWAS-threshold stability median r = {thr if thr is not None else float('nan'):.2f}. "
+              f"Between-donor ICC(2,1) median = {icc if icc is not None else float('nan'):.2f}.")
+        ok = (thr or 0) >= 0.8 and (icc or 0) >= 0.5
+        rows.append(("H4: Cell-type mediation and robustness",
+                     "Supported if threshold r >= 0.8 and donor ICC >= 0.5",
+                     _verdict(ok, partial=(thr or 0) >= 0.8), ev))
 
-Summary of tested hypotheses, evidence, and conclusions from the VulnMap analysis pipeline.
+    # Individual
+    iv = S.get("individual")
+    if iv:
+        ev = (f"ENIGMA example cohort ({iv['n_patients']} TLE patients, {iv['n_controls']} controls, "
+              f"leave-one-out norms): AUC = {iv['auc_r_epilepsy']:.2f}; epilepsy ranked first in "
+              f"{iv['patients_top1_epilepsy']}/{iv['n_patients']} patients.")
+        rows.append(("Individual profiling (proof of concept)",
+                     "Supported if AUC >= 0.7 (pre-registered threshold for a pilot)",
+                     _verdict(iv["auc_r_epilepsy"] >= 0.7), ev))
 
----
-
-| Hypothesis | Description | Pipeline Status | Empirical Evidence & Key Findings |
-|---|---|---|---|
-| **H1: Regional Brain Vulnerability** | Risk-gene expression predicts regional brain vulnerability, surviving spatial autocorrelation control. | **SUPPORTED (with Shrinkage Caveat)** | {h1_evidence} |
-| **H2: Damage Map Alignment** | Regional transcriptomic vulnerability correlates with in vivo clinical MRI cortical thinning (ENIGMA). | **PARTIALLY SUPPORTED** | {h2_evidence} |
-| **H3: Shared Vulnerability Architecture** | Clinically related disorders share common macroscale vulnerability topographies. | **SUPPORTED** | {h3_evidence} |
-| **H4: Cellular Mediation & Robustness** | Regional vulnerability patterns are mediated by underlying cell types and remain stable across GWAS thresholds and donors. | **SUPPORTED** | Cell-type deconvolution explains substantial variance ($R^2$). Threshold sensitivity ($5\\times 10^{{-8}}$ vs $1\\times 10^{{-5}}$) and leave-one-donor-out cross-validation yield high concordance ($r > 0.90$, $\\text{{ICC}} > 0.90$). |
-"""
+    lines = ["# Empirical Hypotheses Evaluation Table", "",
+             f"Generated from `results_summary.json` (mode {S.get('mode')}, {S.get('n_perm')} permutations). "
+             "Each verdict applies the stated rule to the real results.", "",
+             "| Hypothesis | Decision rule | Verdict | Evidence |", "|---|---|---|---|"]
+    lines += [f"| **{h}** | {r} | {v} | {e} |" for h, r, v, e in rows]
+    return "\n".join(lines) + "\n"
 
 
 def generate_methods_summary(params: Dict[str, Any], env_specs: Dict[str, str], proc_dir: Path) -> str:

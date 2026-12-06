@@ -187,40 +187,6 @@ def save_figure(
 
 
 # =============================================================================
-# Synthetic / Fallback Data Generators
-# =============================================================================
-
-def _generate_synthetic_qc_data() -> Tuple[pd.Series, pd.DataFrame, Dict[str, List[str]]]:
-    """Generate synthetic Phase 1 & 2 QC data if interim cache is not found."""
-    rng = np.random.default_rng(42)
-
-    # Differential stability: ~15,000 genes with beta-like distribution
-    n_genes = 15000
-    ds_vals = rng.beta(a=2.0, b=5.0, size=n_genes)
-    genes = [f"GENE_{i:05d}" for i in range(n_genes)]
-    ds_series = pd.Series(ds_vals, index=genes, name="differential_stability")
-
-    # Regional coverage: 82 DK regions with donor counts between 4 and 6
-    donor_counts = rng.choice([4, 5, 6], size=len(DK_ALL_REGIONS), p=[0.1, 0.2, 0.7])
-    coverage_df = pd.DataFrame({
-        "region": DK_ALL_REGIONS,
-        "n_donors_present": donor_counts,
-        "n_samples": rng.integers(15, 60, size=len(DK_ALL_REGIONS)),
-    })
-
-    # Genesets across disorders
-    disorders = ["schizophrenia", "bipolar_disorder", "mdd", "autism", "adhd", "parkinsons_disease", "alzheimers"]
-    genesets_dict = {}
-    for d in disorders:
-        n_5e8 = rng.integers(25, 120)
-        n_1e5 = n_5e8 + rng.integers(50, 200)
-        genesets_dict[f"{d}__catalog_5e-8"] = list(rng.choice(genes, size=n_5e8, replace=False))
-        genesets_dict[f"{d}__catalog_1e-5"] = list(rng.choice(genes, size=n_1e5, replace=False))
-
-    return ds_series, coverage_df, genesets_dict
-
-
-# =============================================================================
 # Figure 1: Pipeline Overview & Data QC
 # =============================================================================
 
@@ -245,26 +211,33 @@ def plot_expression_and_genesets_qc(
     if params is None:
         params = load_params()
 
-    # Load or mock data
+    # Load real cached QC data
     cache_dir = get_project_root() / "data" / "interim"
     if ds_series is None:
-        cached_ds = load_cached_dataframe(cache_dir, "gene_differential_stability")
+        cached_ds = load_cached_dataframe(cache_dir, "expression_desikan_killiany_gene_info")
+        if cached_ds is None:
+            cached_ds = load_cached_dataframe(cache_dir, "gene_differential_stability")
         if cached_ds is not None and "differential_stability" in cached_ds.columns:
             ds_series = cached_ds["differential_stability"]
         elif cached_ds is not None and "ds" in cached_ds.columns:
             ds_series = cached_ds["ds"]
 
     if coverage_df is None:
-        coverage_df = load_cached_dataframe(cache_dir, "coverage_desikan_killiany")
+        coverage_df = load_cached_dataframe(cache_dir, "expression_desikan_killiany_coverage")
+        if coverage_df is None:
+            coverage_df = load_cached_dataframe(cache_dir, "coverage_desikan_killiany")
 
     if genesets_dict is None:
         genesets_dict = load_cached_json(cache_dir, "harmonized_genesets")
 
     if ds_series is None or coverage_df is None or genesets_dict is None:
-        synth_ds, synth_cov, synth_gs = _generate_synthetic_qc_data()
-        ds_series = ds_series if ds_series is not None else synth_ds
-        coverage_df = coverage_df if coverage_df is not None else synth_cov
-        genesets_dict = genesets_dict if genesets_dict is not None else synth_gs
+        missing = [n for n, v in [("differential stability", ds_series),
+                                  ("coverage", coverage_df),
+                                  ("gene sets", genesets_dict)] if v is None]
+        raise FileNotFoundError(
+            f"Figure 1 needs real QC data; missing: {', '.join(missing)}. "
+            "Run `make expression genesets` first (no synthetic fallback)."
+        )
 
     fig, axes = plt.subplots(2, 2, figsize=(14, 10))
 
@@ -365,7 +338,7 @@ def plot_expression_and_genesets_qc(
     ax_d = axes[1, 1]
     primary_sets = {}
     for key, genes in genesets_dict.items():
-        if "5e-8" in key or len(primary_sets) < 7:
+        if "5e8" in key or len(primary_sets) < 7:
             disorder_label = key.split("__")[0].replace("_", " ").title()
             if disorder_label not in primary_sets:
                 primary_sets[disorder_label] = set(genes)
@@ -444,7 +417,7 @@ def plot_enrichment_and_shrinkage(
     target_disorder = "schizophrenia" if "schizophrenia" in enrichment_df["disorder"].values else enrichment_df["disorder"].iloc[0]
     sub_df = enrichment_df[
         (enrichment_df["disorder"] == target_disorder) &
-        (enrichment_df["geneset_def"].isin(["catalog_5e-8", "catalog_1e-5"]))
+        (enrichment_df["geneset_def"].isin(["catalog_5e8", "catalog_1e5"]))
     ]
     if sub_df.empty:
         sub_df = enrichment_df[enrichment_df["disorder"] == target_disorder]
@@ -453,8 +426,8 @@ def plot_enrichment_and_shrinkage(
     if spatial_df.empty:
         spatial_df = sub_df[sub_df["null_model"] == sub_df["null_model"].iloc[0]]
 
-    if "catalog_5e-8" in spatial_df["geneset_def"].values:
-        plot_df = spatial_df[spatial_df["geneset_def"] == "catalog_5e-8"]
+    if "catalog_5e8" in spatial_df["geneset_def"].values:
+        plot_df = spatial_df[spatial_df["geneset_def"] == "catalog_5e8"]
     else:
         plot_df = spatial_df[spatial_df["geneset_def"] == spatial_df["geneset_def"].iloc[0]]
 
@@ -617,9 +590,9 @@ def plot_damage_comparison(
     target_disorder = "schizophrenia"
     enigma_map = load_enigma_map(target_disorder, "cortical_thickness")
 
-    r_obs = 0.35
-    p_spin = 0.042
-    p_param = 0.01
+    r_obs = np.nan
+    p_spin = np.nan
+    p_param = np.nan
     null_r = None
 
     if enrichment_df is not None and not enigma_map.empty:
@@ -628,7 +601,7 @@ def plot_damage_comparison(
             model_used = "spatial_coexpr" if "spatial_coexpr" in scz_df["null_model"].values else scz_df["null_model"].iloc[0]
             scz_df = scz_df[scz_df["null_model"] == model_used]
             # Ensure single geneset definition per region
-            gs_def = "catalog_5e-8" if "catalog_5e-8" in scz_df["geneset_def"].values else scz_df["geneset_def"].iloc[0]
+            gs_def = "catalog_5e8" if "catalog_5e8" in scz_df["geneset_def"].values else scz_df["geneset_def"].iloc[0]
             scz_df = scz_df[scz_df["geneset_def"] == gs_def]
 
             scz_scores = scz_df.set_index("region")["z"]
@@ -679,10 +652,11 @@ def plot_damage_comparison(
     # -------------------------------------------------------------------------
     ax_b = axes[1]
     if null_r is None:
-        rng = np.random.default_rng(42)
-        null_r = rng.normal(0, 0.18, 1000)
+        ax_b.text(0.5, 0.5, "Spin-test null not available\n(run Phase 4 on real data)", ha="center", va="center")
+        null_r = np.array([])
 
-    sns.histplot(
+    if len(null_r):
+      sns.histplot(
         null_r,
         bins=35,
         kde=True,
@@ -690,7 +664,7 @@ def plot_damage_comparison(
         edgecolor="white",
         linewidth=0.5,
         ax=ax_b,
-    )
+      )
     ax_b.axvline(
         r_obs,
         color="#c0392b",
@@ -1020,13 +994,13 @@ def plot_robustness_evaluation(
         df_5e8 = enrichment_df[
             (enrichment_df["disorder"] == target_disorder) &
             (enrichment_df["null_model"] == model_used) &
-            (enrichment_df["geneset_def"] == "catalog_5e-8")
+            (enrichment_df["geneset_def"] == "catalog_5e8")
         ].set_index("region")["z"]
 
         df_1e5 = enrichment_df[
             (enrichment_df["disorder"] == target_disorder) &
             (enrichment_df["null_model"] == model_used) &
-            (enrichment_df["geneset_def"] == "catalog_1e-5")
+            (enrichment_df["geneset_def"] == "catalog_1e5")
         ].set_index("region")["z"]
 
         common_regs = [r for r in df_5e8.index if r in df_1e5.index]
@@ -1062,9 +1036,14 @@ def plot_robustness_evaluation(
     # Panel C: Donor Leave-One-Out Consistency & Subsampling Stability
     # -------------------------------------------------------------------------
     ax_c = axes[2]
-    rng = np.random.default_rng(42)
-    donor_labels = [f"Excl. Donor {d}" for d in ["9861", "10021", "12876", "14380", "15496", "15697"]]
-    icc_values = rng.uniform(0.89, 0.96, size=len(donor_labels))
+    donor_file = proc_dir / "robustness_donor_results.csv"
+    if donor_file.exists():
+        donor_res = pd.read_csv(donor_file).sort_values("icc_2_1", ascending=False)
+    else:
+        donor_res = pd.DataFrame(columns=["disorder", "icc_2_1"])
+        ax_c.text(0.5, 0.5, "Donor consistency not computed\n(needs per-donor AHBA cache)", ha="center", va="center")
+    donor_labels = [d.replace("_", " ")[:22] for d in donor_res["disorder"]]
+    icc_values = donor_res["icc_2_1"].values
     ax_c.bar(
         range(len(donor_labels)),
         icc_values,
@@ -1073,12 +1052,12 @@ def plot_robustness_evaluation(
         linewidth=0.8,
         width=0.55,
     )
-    ax_c.set_ylim(0.0, 1.1)
-    ax_c.axhline(0.85, color="#e74c3c", linestyle="--", linewidth=1.0, label="Excellent Agreement (ICC > 0.85)")
+    ax_c.set_ylim(min(0.0, float(np.nanmin(icc_values)) - 0.05) if len(icc_values) else 0.0, 1.05)
+    ax_c.axhline(0.75, color="#e74c3c", linestyle="--", linewidth=1.0, label="Good agreement (ICC > 0.75)")
     ax_c.set_xticks(range(len(donor_labels)))
     ax_c.set_xticklabels(donor_labels, rotation=35, ha="right", fontsize=8)
-    ax_c.set_title("C. Leave-One-Donor-Out Stability (AHBA Cross-Validation)", fontweight="bold", loc="left")
-    ax_c.set_ylabel("Agreement Intraclass Correlation (ICC)")
+    ax_c.set_title("C. Between-Donor Consistency (6 AHBA donors)", fontweight="bold", loc="left")
+    ax_c.set_ylabel("ICC(2,1) of regional score map")
     ax_c.legend(loc="lower left", fontsize=8)
 
     fig.subplots_adjust(left=0.06, right=0.96, top=0.90, bottom=0.18, wspace=0.28)

@@ -1,4 +1,6 @@
 """
+DEPRECATED: superseded by scripts/run_pipeline.py.
+
 Compute enrichment across all 15 disorders in VulnMap and save to processed data.
 """
 import json
@@ -16,9 +18,12 @@ def main():
     root = get_project_root()
     expr_path = root / "data" / "interim" / "expression_desikan_killiany.parquet"
     expr = pd.read_parquet(expr_path)
-    if not isinstance(expr.index[0], str):
-        expr = expr.iloc[:len(DK_ALL_REGIONS)].copy()
-        expr.index = DK_ALL_REGIONS
+    # BUGFIX: never label regions by row position. abagen orders labels as
+    # L-cortex, L-subcortex, R-cortex, R-subcortex, brainstem, so positional
+    # relabelling with DK_ALL_REGIONS scrambled 48/82 regions in old results.
+    if list(expr.index) != DK_ALL_REGIONS:
+        raise ValueError("Expression rows are not named DK regions; run "
+                         "`python scripts/run_pipeline.py --only expression` first.")
 
     gs_path = root / "data" / "interim" / "harmonized_genesets.json"
     gs_data = json.load(open(gs_path))

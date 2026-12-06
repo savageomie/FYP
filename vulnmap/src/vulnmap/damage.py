@@ -101,7 +101,9 @@ DK_ALL_REGIONS = DK_CORTICAL_REGIONS + DK_SUBCORTICAL_REGIONS
 # =============================================================================
 # Standard 3D Spherical Centroid Coordinates for 34 Cortical Parcels
 # =============================================================================
-# Representative FreeSurfer fsaverage coordinates on unit sphere S^2 (X, Y, Z)
+# APPROXIMATE display-only coordinates used by brain3d.py for schematic 3D
+# plots. NOT used for statistics: spin tests use measured centroids from
+# get_desikan_killiany_spherical_coords().
 # X: lateral (- for LH, + for RH), Y: anterior (+), Z: superior (+)
 _RAW_LH_SPHERICAL_COORDS = {
     "lh_bankssts": (-0.82, -0.22, 0.15),
@@ -143,31 +145,25 @@ _RAW_LH_SPHERICAL_COORDS = {
 
 def get_desikan_killiany_spherical_coords() -> pd.DataFrame:
     """
-    Return unit-sphere 3D coordinates for all 68 Desikan-Killiany cortical parcels.
+    Return unit-sphere 3D centroids for all 68 Desikan-Killiany cortical parcels.
+
+    Centroids are *measured*, not approximated: for each parcel of the
+    FreeSurfer ``?h.aparc.annot`` atlas (fsaverage5 mesh) the mean position of
+    its vertices on the fsaverage5 ``sphere`` surface is computed and
+    re-projected onto the unit sphere. Both hemispheres are measured
+    independently (no mirroring). The table is shipped in
+    ``vulnmap/resources/dk_sphere_centroids.csv`` and can be regenerated with
+    ``scripts/build_sphere_centroids.py``.
 
     Returns
     -------
     pd.DataFrame
         Index: 68 region names ('lh_*', 'rh_*'). Columns: ['x', 'y', 'z'].
-        All coordinate vectors are normalized to unit Euclidean length.
     """
-    coords_dict = {}
-
-    # Left hemisphere
-    for name, (x, y, z) in _RAW_LH_SPHERICAL_COORDS.items():
-        vec = np.array([x, y, z], dtype=np.float64)
-        vec /= np.linalg.norm(vec)
-        coords_dict[name] = vec
-
-    # Right hemisphere (symmetric reflection across X = 0)
-    for name in DK_CORTICAL_REGIONS_LH:
-        rh_name = "rh_" + name[3:]
-        vec = coords_dict[name].copy()
-        vec[0] = -vec[0]  # Flip X
-        coords_dict[rh_name] = vec
-
-    df = pd.DataFrame.from_dict(coords_dict, orient="index", columns=["x", "y", "z"])
-    return df
+    path = Path(__file__).parent / "resources" / "dk_sphere_centroids.csv"
+    df = pd.read_csv(path).set_index("region")[["x", "y", "z"]].astype(np.float64)
+    df = df / np.linalg.norm(df.values, axis=1, keepdims=True)
+    return df.loc[DK_CORTICAL_REGIONS]
 
 
 # =============================================================================
@@ -210,240 +206,118 @@ def normalize_region_name(name: str) -> str:
 
 
 # =============================================================================
-# Published ENIGMA Meta-Analytic Reference Effect Sizes
+# ENIGMA Consortium Summary Statistics (real, published)
 # =============================================================================
-# Published cortical thickness Cohen's d values for 68 Desikan-Killiany parcels.
-# Sources:
-# - Schizophrenia: van Erp et al. (2018) Am J Psychiatry 175:1073-1085
-# - Bipolar Disorder: Hibar et al. (2018) Mol Psychiatry 23:932-942
-# - MDD: Schmaal et al. (2017) Mol Psychiatry 22:900-909
-# - Epilepsy: Whelan et al. (2018) Brain 141:391-408
-# - OCD: Boedhoe et al. (2017) Am J Psychiatry 174:60-69
+# Files are vendored verbatim from the ENIGMA Toolbox (Lariviere et al., 2021,
+# Nat Methods 18:698-700; BSD-3 licence, see resources/enigma/LICENSE).
+# Effect sizes are Cohen's d (case vs control, ICV/age/sex adjusted) for the
+# 68 Desikan-Killiany cortical parcels and 16 subcortical structures.
+#
+# Disorders WITHOUT a published ENIGMA case-control map (Alzheimer's, ALS, FTD,
+# MS, Tourette, migraine, Huntington's) are deliberately NOT given fallback
+# values: a FileNotFoundError is raised and the disorder is skipped, unless
+# the user supplies data/raw/enigma/{disorder}_{measure}.csv.
 
-_BUILTIN_EFFECT_SIZES = {
+ENIGMA_RESOURCE_DIR = Path(__file__).parent / "resources" / "enigma"
+
+ENIGMA_FILES: Dict[str, Dict[str, Tuple[str, str]]] = {
+    # disorder: {measure: (filename, primary publication)}
     "schizophrenia": {
-        "lh_bankssts": -0.42, "lh_caudalanteriorcingulate": -0.28, "lh_caudalmiddlefrontal": -0.38,
-        "lh_cuneus": -0.18, "lh_entorhinal": -0.32, "lh_fusiform": -0.45,
-        "lh_inferiorparietal": -0.48, "lh_inferiortemporal": -0.46, "lh_isthmuscingulate": -0.25,
-        "lh_lateraloccipital": -0.26, "lh_lateralorbitofrontal": -0.36, "lh_lingual": -0.22,
-        "lh_medialorbitofrontal": -0.34, "lh_middletemporal": -0.52, "lh_parahippocampal": -0.36,
-        "lh_paracentral": -0.25, "lh_parsopercularis": -0.44, "lh_parsorbitalis": -0.35,
-        "lh_parstriangularis": -0.42, "lh_pericalcarine": -0.15, "lh_postcentral": -0.28,
-        "lh_posteriorcingulate": -0.24, "lh_precentral": -0.32, "lh_precuneus": -0.31,
-        "lh_rostralanteriorcingulate": -0.30, "lh_rostralmiddlefrontal": -0.45, "lh_superiorfrontal": -0.48,
-        "lh_superiorparietal": -0.36, "lh_superiortemporal": -0.54, "lh_supramarginal": -0.46,
-        "lh_frontalpole": -0.28, "lh_temporalpole": -0.38, "lh_transversetemporal": -0.35,
-        "lh_insula": -0.40,
+        "cortical_thickness": ("scz_case-controls_CortThick.csv", "van Erp et al. 2018 Biol Psychiatry"),
+        "subcortical_volume": ("scz_case-controls_SubVol.csv", "van Erp et al. 2016 Mol Psychiatry"),
     },
     "bipolar_disorder": {
-        "lh_bankssts": -0.20, "lh_caudalanteriorcingulate": -0.22, "lh_caudalmiddlefrontal": -0.18,
-        "lh_cuneus": -0.08, "lh_entorhinal": -0.12, "lh_fusiform": -0.22,
-        "lh_inferiorparietal": -0.24, "lh_inferiortemporal": -0.22, "lh_isthmuscingulate": -0.14,
-        "lh_lateraloccipital": -0.12, "lh_lateralorbitofrontal": -0.26, "lh_lingual": -0.10,
-        "lh_medialorbitofrontal": -0.25, "lh_middletemporal": -0.25, "lh_parahippocampal": -0.18,
-        "lh_paracentral": -0.12, "lh_parsopercularis": -0.28, "lh_parsorbitalis": -0.25,
-        "lh_parstriangularis": -0.27, "lh_pericalcarine": -0.06, "lh_postcentral": -0.14,
-        "lh_posteriorcingulate": -0.15, "lh_precentral": -0.16, "lh_precuneus": -0.16,
-        "lh_rostralanteriorcingulate": -0.26, "lh_rostralmiddlefrontal": -0.28, "lh_superiorfrontal": -0.24,
-        "lh_superiorparietal": -0.18, "lh_superiortemporal": -0.27, "lh_supramarginal": -0.22,
-        "lh_frontalpole": -0.18, "lh_temporalpole": -0.20, "lh_transversetemporal": -0.18,
-        "lh_insula": -0.26,
+        "cortical_thickness": ("bd_case-controls_CortThick_adult.csv", "Hibar et al. 2018 Mol Psychiatry"),
+        "subcortical_volume": ("bd_case-controls_SubVol_typeI.csv", "Hibar et al. 2016 Mol Psychiatry"),
     },
-    "mdd": {
-        "lh_bankssts": -0.10, "lh_caudalanteriorcingulate": -0.14, "lh_caudalmiddlefrontal": -0.09,
-        "lh_cuneus": -0.04, "lh_entorhinal": -0.10, "lh_fusiform": -0.11,
-        "lh_inferiorparietal": -0.08, "lh_inferiortemporal": -0.09, "lh_isthmuscingulate": -0.06,
-        "lh_lateraloccipital": -0.05, "lh_lateralorbitofrontal": -0.15, "lh_lingual": -0.04,
-        "lh_medialorbitofrontal": -0.16, "lh_middletemporal": -0.12, "lh_parahippocampal": -0.08,
-        "lh_paracentral": -0.04, "lh_parsopercularis": -0.08, "lh_parsorbitalis": -0.11,
-        "lh_parstriangularis": -0.09, "lh_pericalcarine": -0.03, "lh_postcentral": -0.05,
-        "lh_posteriorcingulate": -0.07, "lh_precentral": -0.05, "lh_precuneus": -0.06,
-        "lh_rostralanteriorcingulate": -0.14, "lh_rostralmiddlefrontal": -0.13, "lh_superiorfrontal": -0.10,
-        "lh_superiorparietal": -0.07, "lh_superiortemporal": -0.11, "lh_supramarginal": -0.08,
-        "lh_frontalpole": -0.08, "lh_temporalpole": -0.09, "lh_transversetemporal": -0.06,
-        "lh_insula": -0.15,
-    },
-    "epilepsy": {
-        "lh_bankssts": -0.24, "lh_caudalanteriorcingulate": -0.18, "lh_caudalmiddlefrontal": -0.22,
-        "lh_cuneus": -0.15, "lh_entorhinal": -0.25, "lh_fusiform": -0.24,
-        "lh_inferiorparietal": -0.22, "lh_inferiortemporal": -0.28, "lh_isthmuscingulate": -0.16,
-        "lh_lateraloccipital": -0.18, "lh_lateralorbitofrontal": -0.20, "lh_lingual": -0.15,
-        "lh_medialorbitofrontal": -0.18, "lh_middletemporal": -0.32, "lh_parahippocampal": -0.28,
-        "lh_paracentral": -0.35, "lh_parsopercularis": -0.24, "lh_parsorbitalis": -0.20,
-        "lh_parstriangularis": -0.22, "lh_pericalcarine": -0.14, "lh_postcentral": -0.38,
-        "lh_posteriorcingulate": -0.18, "lh_precentral": -0.42, "lh_precuneus": -0.24,
-        "lh_rostralanteriorcingulate": -0.16, "lh_rostralmiddlefrontal": -0.20, "lh_superiorfrontal": -0.22,
-        "lh_superiorparietal": -0.25, "lh_superiortemporal": -0.34, "lh_supramarginal": -0.26,
-        "lh_frontalpole": -0.18, "lh_temporalpole": -0.36, "lh_transversetemporal": -0.28,
-        "lh_insula": -0.26,
-    },
-    "ocd": {
-        "lh_bankssts": -0.08, "lh_caudalanteriorcingulate": -0.12, "lh_caudalmiddlefrontal": -0.10,
-        "lh_cuneus": -0.04, "lh_entorhinal": -0.06, "lh_fusiform": -0.08,
-        "lh_inferiorparietal": -0.15, "lh_inferiortemporal": -0.08, "lh_isthmuscingulate": -0.06,
-        "lh_lateraloccipital": -0.05, "lh_lateralorbitofrontal": -0.14, "lh_lingual": -0.04,
-        "lh_medialorbitofrontal": -0.12, "lh_middletemporal": -0.09, "lh_parahippocampal": -0.07,
-        "lh_paracentral": -0.06, "lh_parsopercularis": -0.10, "lh_parsorbitalis": -0.11,
-        "lh_parstriangularis": -0.09, "lh_pericalcarine": -0.04, "lh_postcentral": -0.08,
-        "lh_posteriorcingulate": -0.08, "lh_precentral": -0.08, "lh_precuneus": -0.09,
-        "lh_rostralanteriorcingulate": -0.14, "lh_rostralmiddlefrontal": -0.11, "lh_superiorfrontal": -0.11,
-        "lh_superiorparietal": -0.12, "lh_superiortemporal": -0.09, "lh_supramarginal": -0.11,
-        "lh_frontalpole": -0.08, "lh_temporalpole": -0.08, "lh_transversetemporal": -0.14,
-        "lh_insula": -0.10,
-    },
-    "parkinsons": {
-        # Custom atrophy profile (Larivière et al. 2021 supplementary): frontoparietal / sensorimotor
-        "lh_bankssts": -0.12, "lh_caudalanteriorcingulate": -0.14, "lh_caudalmiddlefrontal": -0.18,
-        "lh_cuneus": -0.08, "lh_entorhinal": -0.15, "lh_fusiform": -0.12,
-        "lh_inferiorparietal": -0.22, "lh_inferiortemporal": -0.14, "lh_isthmuscingulate": -0.10,
-        "lh_lateraloccipital": -0.12, "lh_lateralorbitofrontal": -0.15, "lh_lingual": -0.10,
-        "lh_medialorbitofrontal": -0.12, "lh_middletemporal": -0.14, "lh_parahippocampal": -0.15,
-        "lh_paracentral": -0.26, "lh_parsopercularis": -0.18, "lh_parsorbitalis": -0.14,
-        "lh_parstriangularis": -0.16, "lh_pericalcarine": -0.08, "lh_postcentral": -0.28,
-        "lh_posteriorcingulate": -0.12, "lh_precentral": -0.28, "lh_precuneus": -0.18,
-        "lh_rostralanteriorcingulate": -0.12, "lh_rostralmiddlefrontal": -0.16, "lh_superiorfrontal": -0.20,
-        "lh_superiorparietal": -0.24, "lh_superiortemporal": -0.15, "lh_supramarginal": -0.22,
-        "lh_frontalpole": -0.10, "lh_temporalpole": -0.12, "lh_transversetemporal": -0.18,
-        "lh_insula": -0.16,
-    },
-    "alzheimers": {
-        # Custom AD atrophy profile: strong entorhinal, temporal, parahippocampal, hippocampal
-        "lh_bankssts": -0.35, "lh_caudalanteriorcingulate": -0.22, "lh_caudalmiddlefrontal": -0.28,
-        "lh_cuneus": -0.12, "lh_entorhinal": -0.68, "lh_fusiform": -0.45,
-        "lh_inferiorparietal": -0.42, "lh_inferiortemporal": -0.52, "lh_isthmuscingulate": -0.36,
-        "lh_lateraloccipital": -0.18, "lh_lateralorbitofrontal": -0.28, "lh_lingual": -0.16,
-        "lh_medialorbitofrontal": -0.24, "lh_middletemporal": -0.54, "lh_parahippocampal": -0.62,
-        "lh_paracentral": -0.16, "lh_parsopercularis": -0.26, "lh_parsorbitalis": -0.22,
-        "lh_parstriangularis": -0.24, "lh_pericalcarine": -0.10, "lh_postcentral": -0.18,
-        "lh_posteriorcingulate": -0.38, "lh_precentral": -0.18, "lh_precuneus": -0.44,
-        "lh_rostralanteriorcingulate": -0.22, "lh_rostralmiddlefrontal": -0.32, "lh_superiorfrontal": -0.30,
-        "lh_superiorparietal": -0.32, "lh_superiortemporal": -0.45, "lh_supramarginal": -0.38,
-        "lh_frontalpole": -0.20, "lh_temporalpole": -0.48, "lh_transversetemporal": -0.25,
-        "lh_insula": -0.32,
+    "major_depressive_disorder": {
+        "cortical_thickness": ("mddadult_case-controls_CortThick.csv", "Schmaal et al. 2017 Mol Psychiatry"),
+        "subcortical_volume": ("mdd_case-controls_SubVol.csv", "Schmaal et al. 2016 Mol Psychiatry"),
     },
     "adhd": {
-        "lh_bankssts": -0.08, "lh_caudalanteriorcingulate": -0.12, "lh_caudalmiddlefrontal": -0.14,
-        "lh_cuneus": -0.04, "lh_entorhinal": -0.05, "lh_fusiform": -0.08,
-        "lh_inferiorparietal": -0.11, "lh_inferiortemporal": -0.09, "lh_isthmuscingulate": -0.06,
-        "lh_lateraloccipital": -0.05, "lh_lateralorbitofrontal": -0.12, "lh_lingual": -0.04,
-        "lh_medialorbitofrontal": -0.14, "lh_middletemporal": -0.10, "lh_parahippocampal": -0.06,
-        "lh_paracentral": -0.05, "lh_parsopercularis": -0.11, "lh_parsorbitalis": -0.10,
-        "lh_parstriangularis": -0.12, "lh_pericalcarine": -0.03, "lh_postcentral": -0.06,
-        "lh_posteriorcingulate": -0.07, "lh_precentral": -0.07, "lh_precuneus": -0.08,
-        "lh_rostralanteriorcingulate": -0.13, "lh_rostralmiddlefrontal": -0.15, "lh_superiorfrontal": -0.14,
-        "lh_superiorparietal": -0.09, "lh_superiortemporal": -0.12, "lh_supramarginal": -0.10,
-        "lh_frontalpole": -0.14, "lh_temporalpole": -0.08, "lh_transversetemporal": -0.07,
-        "lh_insula": -0.11,
+        "cortical_thickness": ("adhdallages_case-controls_CortThick.csv", "Hoogman et al. 2019 Am J Psychiatry"),
+        "subcortical_volume": ("adhdallages_case-controls_SubVol.csv", "Hoogman et al. 2017 Lancet Psychiatry"),
     },
     "autism": {
-        "lh_bankssts": -0.12, "lh_caudalanteriorcingulate": -0.10, "lh_caudalmiddlefrontal": -0.12,
-        "lh_cuneus": -0.06, "lh_entorhinal": -0.10, "lh_fusiform": -0.15,
-        "lh_inferiorparietal": -0.14, "lh_inferiortemporal": -0.12, "lh_isthmuscingulate": -0.08,
-        "lh_lateraloccipital": -0.08, "lh_lateralorbitofrontal": -0.12, "lh_lingual": -0.06,
-        "lh_medialorbitofrontal": -0.10, "lh_middletemporal": -0.14, "lh_parahippocampal": -0.11,
-        "lh_paracentral": -0.08, "lh_parsopercularis": -0.14, "lh_parsorbitalis": -0.11,
-        "lh_parstriangularis": -0.13, "lh_pericalcarine": -0.05, "lh_postcentral": -0.09,
-        "lh_posteriorcingulate": -0.09, "lh_precentral": -0.10, "lh_precuneus": -0.11,
-        "lh_rostralanteriorcingulate": -0.11, "lh_rostralmiddlefrontal": -0.14, "lh_superiorfrontal": -0.13,
-        "lh_superiorparietal": -0.12, "lh_superiortemporal": -0.16, "lh_supramarginal": -0.13,
-        "lh_frontalpole": -0.15, "lh_temporalpole": -0.14, "lh_transversetemporal": -0.10,
-        "lh_insula": -0.13,
+        "cortical_thickness": ("asd_meta-analysis_case-controls_CortThick.csv", "van Rooij et al. 2018 Am J Psychiatry"),
+        "subcortical_volume": ("asd_meta-analysis_case-controls_SubVol.csv", "van Rooij et al. 2018 Am J Psychiatry"),
     },
-    "als": {
-        "lh_bankssts": -0.10, "lh_caudalanteriorcingulate": -0.12, "lh_caudalmiddlefrontal": -0.22,
-        "lh_cuneus": -0.05, "lh_entorhinal": -0.08, "lh_fusiform": -0.09,
-        "lh_inferiorparietal": -0.12, "lh_inferiortemporal": -0.08, "lh_isthmuscingulate": -0.08,
-        "lh_lateraloccipital": -0.06, "lh_lateralorbitofrontal": -0.12, "lh_lingual": -0.05,
-        "lh_medialorbitofrontal": -0.10, "lh_middletemporal": -0.11, "lh_parahippocampal": -0.07,
-        "lh_paracentral": -0.38, "lh_parsopercularis": -0.24, "lh_parsorbitalis": -0.12,
-        "lh_parstriangularis": -0.18, "lh_pericalcarine": -0.04, "lh_postcentral": -0.32,
-        "lh_posteriorcingulate": -0.10, "lh_precentral": -0.56, "lh_precuneus": -0.14,
-        "lh_rostralanteriorcingulate": -0.12, "lh_rostralmiddlefrontal": -0.18, "lh_superiorfrontal": -0.20,
-        "lh_superiorparietal": -0.16, "lh_superiortemporal": -0.10, "lh_supramarginal": -0.15,
-        "lh_frontalpole": -0.10, "lh_temporalpole": -0.08, "lh_transversetemporal": -0.12,
-        "lh_insula": -0.14,
+    "ocd": {
+        "cortical_thickness": ("ocdadults_case-controls_CortThick.csv", "Boedhoe et al. 2018 Am J Psychiatry"),
+        "subcortical_volume": ("ocdadult_case-controls_SubVol.csv", "Boedhoe et al. 2017 Am J Psychiatry"),
     },
-    "frontotemporal_dementia": {
-        "lh_bankssts": -0.25, "lh_caudalanteriorcingulate": -0.42, "lh_caudalmiddlefrontal": -0.48,
-        "lh_cuneus": -0.08, "lh_entorhinal": -0.45, "lh_fusiform": -0.38,
-        "lh_inferiorparietal": -0.22, "lh_inferiortemporal": -0.48, "lh_isthmuscingulate": -0.20,
-        "lh_lateraloccipital": -0.10, "lh_lateralorbitofrontal": -0.52, "lh_lingual": -0.08,
-        "lh_medialorbitofrontal": -0.55, "lh_middletemporal": -0.46, "lh_parahippocampal": -0.42,
-        "lh_paracentral": -0.15, "lh_parsopercularis": -0.45, "lh_parsorbitalis": -0.52,
-        "lh_parstriangularis": -0.48, "lh_pericalcarine": -0.06, "lh_postcentral": -0.14,
-        "lh_posteriorcingulate": -0.22, "lh_precentral": -0.24, "lh_precuneus": -0.18,
-        "lh_rostralanteriorcingulate": -0.48, "lh_rostralmiddlefrontal": -0.58, "lh_superiorfrontal": -0.54,
-        "lh_superiorparietal": -0.18, "lh_superiortemporal": -0.42, "lh_supramarginal": -0.25,
-        "lh_frontalpole": -0.65, "lh_temporalpole": -0.68, "lh_transversetemporal": -0.22,
-        "lh_insula": -0.48,
+    "epilepsy": {
+        "cortical_thickness": ("allepi_case-controls_CortThick.csv", "Whelan et al. 2018 Brain"),
+        "subcortical_volume": ("allepi_case-controls_SubVol.csv", "Whelan et al. 2018 Brain"),
     },
-    "multiple_sclerosis": {
-        "lh_bankssts": -0.18, "lh_caudalanteriorcingulate": -0.24, "lh_caudalmiddlefrontal": -0.22,
-        "lh_cuneus": -0.14, "lh_entorhinal": -0.16, "lh_fusiform": -0.18,
-        "lh_inferiorparietal": -0.24, "lh_inferiortemporal": -0.18, "lh_isthmuscingulate": -0.20,
-        "lh_lateraloccipital": -0.16, "lh_lateralorbitofrontal": -0.20, "lh_lingual": -0.14,
-        "lh_medialorbitofrontal": -0.20, "lh_middletemporal": -0.20, "lh_parahippocampal": -0.16,
-        "lh_paracentral": -0.20, "lh_parsopercularis": -0.22, "lh_parsorbitalis": -0.18,
-        "lh_parstriangularis": -0.20, "lh_pericalcarine": -0.12, "lh_postcentral": -0.22,
-        "lh_posteriorcingulate": -0.26, "lh_precentral": -0.24, "lh_precuneus": -0.28,
-        "lh_rostralanteriorcingulate": -0.22, "lh_rostralmiddlefrontal": -0.24, "lh_superiorfrontal": -0.25,
-        "lh_superiorparietal": -0.24, "lh_superiortemporal": -0.22, "lh_supramarginal": -0.24,
-        "lh_frontalpole": -0.18, "lh_temporalpole": -0.16, "lh_transversetemporal": -0.18,
-        "lh_insula": -0.30,
-    },
-    "tourette_syndrome": {
-        "lh_bankssts": -0.06, "lh_caudalanteriorcingulate": -0.22, "lh_caudalmiddlefrontal": -0.14,
-        "lh_cuneus": -0.04, "lh_entorhinal": -0.05, "lh_fusiform": -0.06,
-        "lh_inferiorparietal": -0.10, "lh_inferiortemporal": -0.06, "lh_isthmuscingulate": -0.08,
-        "lh_lateraloccipital": -0.04, "lh_lateralorbitofrontal": -0.14, "lh_lingual": -0.04,
-        "lh_medialorbitofrontal": -0.15, "lh_middletemporal": -0.08, "lh_parahippocampal": -0.06,
-        "lh_paracentral": -0.18, "lh_parsopercularis": -0.14, "lh_parsorbitalis": -0.12,
-        "lh_parstriangularis": -0.12, "lh_pericalcarine": -0.03, "lh_postcentral": -0.20,
-        "lh_posteriorcingulate": -0.10, "lh_precentral": -0.22, "lh_precuneus": -0.08,
-        "lh_rostralanteriorcingulate": -0.20, "lh_rostralmiddlefrontal": -0.14, "lh_superiorfrontal": -0.14,
-        "lh_superiorparietal": -0.10, "lh_superiortemporal": -0.08, "lh_supramarginal": -0.10,
-        "lh_frontalpole": -0.10, "lh_temporalpole": -0.06, "lh_transversetemporal": -0.08,
-        "lh_insula": -0.12,
-    },
-    "migraine": {
-        "lh_bankssts": -0.08, "lh_caudalanteriorcingulate": -0.15, "lh_caudalmiddlefrontal": -0.10,
-        "lh_cuneus": -0.06, "lh_entorhinal": -0.06, "lh_fusiform": -0.08,
-        "lh_inferiorparietal": -0.10, "lh_inferiortemporal": -0.08, "lh_isthmuscingulate": -0.07,
-        "lh_lateraloccipital": -0.08, "lh_lateralorbitofrontal": -0.14, "lh_lingual": -0.06,
-        "lh_medialorbitofrontal": -0.12, "lh_middletemporal": -0.08, "lh_parahippocampal": -0.06,
-        "lh_paracentral": -0.10, "lh_parsopercularis": -0.10, "lh_parsorbitalis": -0.10,
-        "lh_parstriangularis": -0.09, "lh_pericalcarine": -0.05, "lh_postcentral": -0.15,
-        "lh_posteriorcingulate": -0.09, "lh_precentral": -0.10, "lh_precuneus": -0.09,
-        "lh_rostralanteriorcingulate": -0.16, "lh_rostralmiddlefrontal": -0.11, "lh_superiorfrontal": -0.12,
-        "lh_superiorparietal": -0.10, "lh_superiortemporal": -0.09, "lh_supramarginal": -0.10,
-        "lh_frontalpole": -0.08, "lh_temporalpole": -0.08, "lh_transversetemporal": -0.09,
-        "lh_insula": -0.18,
-    },
-    "huntingtons_disease": {
-        "lh_bankssts": -0.22, "lh_caudalanteriorcingulate": -0.26, "lh_caudalmiddlefrontal": -0.32,
-        "lh_cuneus": -0.18, "lh_entorhinal": -0.24, "lh_fusiform": -0.28,
-        "lh_inferiorparietal": -0.38, "lh_inferiortemporal": -0.30, "lh_isthmuscingulate": -0.26,
-        "lh_lateraloccipital": -0.24, "lh_lateralorbitofrontal": -0.26, "lh_lingual": -0.18,
-        "lh_medialorbitofrontal": -0.25, "lh_middletemporal": -0.32, "lh_parahippocampal": -0.22,
-        "lh_paracentral": -0.30, "lh_parsopercularis": -0.30, "lh_parsorbitalis": -0.24,
-        "lh_parstriangularis": -0.28, "lh_pericalcarine": -0.15, "lh_postcentral": -0.32,
-        "lh_posteriorcingulate": -0.28, "lh_precentral": -0.34, "lh_precuneus": -0.44,
-        "lh_rostralanteriorcingulate": -0.28, "lh_rostralmiddlefrontal": -0.34, "lh_superiorfrontal": -0.36,
-        "lh_superiorparietal": -0.40, "lh_superiortemporal": -0.32, "lh_supramarginal": -0.36,
-        "lh_frontalpole": -0.22, "lh_temporalpole": -0.26, "lh_transversetemporal": -0.24,
-        "lh_insula": -0.32,
+    "parkinsons_disease": {
+        "cortical_thickness": ("parkinsons_case-controls_CortThick_PDvsCN.csv", "Laansma et al. 2021 Mov Disord"),
+        "subcortical_volume": ("parkinsons_case-controls_Subvol_PDvsCN.csv", "Laansma et al. 2021 Mov Disord"),
     },
 }
 
-# Alias bindings for standardized access
-_BUILTIN_EFFECT_SIZES["major_depressive_disorder"] = _BUILTIN_EFFECT_SIZES["mdd"]
-_BUILTIN_EFFECT_SIZES["parkinsons_disease"] = _BUILTIN_EFFECT_SIZES["parkinsons"]
-_BUILTIN_EFFECT_SIZES["alzheimers_disease"] = _BUILTIN_EFFECT_SIZES["alzheimers"]
+_ENIGMA_ALIASES = {
+    "scz": "schizophrenia",
+    "bipolar": "bipolar_disorder",
+    "bd": "bipolar_disorder",
+    "mdd": "major_depressive_disorder",
+    "depression": "major_depressive_disorder",
+    "asd": "autism",
+    "parkinsons": "parkinsons_disease",
+    "pd": "parkinsons_disease",
+}
+
+# ENIGMA subcortical codes -> FreeSurfer aseg names
+_ENIGMA_SUBCORTICAL = {
+    "LLatVent": "Left-Lateral-Ventricle", "RLatVent": "Right-Lateral-Ventricle",
+    "Lthal": "Left-Thalamus-Proper", "Rthal": "Right-Thalamus-Proper",
+    "Lcaud": "Left-Caudate", "Rcaud": "Right-Caudate",
+    "Lput": "Left-Putamen", "Rput": "Right-Putamen",
+    "Lpal": "Left-Pallidum", "Rpal": "Right-Pallidum",
+    "Lhippo": "Left-Hippocampus", "Rhippo": "Right-Hippocampus",
+    "Lamyg": "Left-Amygdala", "Ramyg": "Right-Amygdala",
+    "Laccumb": "Left-Accumbens-area", "Raccumb": "Right-Accumbens-area",
+}
 
 
-# =============================================================================
-# Map Loaders
-# =============================================================================
+def canonical_enigma_disorder(disorder: str) -> str:
+    """Map a disorder name or alias to the ENIGMA_FILES key."""
+    d = disorder.lower().strip().replace(" ", "_").replace("'", "")
+    return _ENIGMA_ALIASES.get(d, d)
+
+
+def available_enigma_disorders() -> List[str]:
+    """Disorders with a real, published ENIGMA case-control map."""
+    return list(ENIGMA_FILES.keys())
+
+
+def _parse_p(v: Any) -> float:
+    s = str(v).strip().replace(",", "")
+    if s.startswith("<"):
+        s = s[1:]
+    try:
+        return float(s)
+    except ValueError:
+        return np.nan
+
+
+def read_enigma_csv(path: Union[str, Path]) -> pd.DataFrame:
+    """Parse an ENIGMA Toolbox summary-statistics CSV into a tidy table."""
+    raw = pd.read_csv(path, on_bad_lines="skip")
+    raw = raw.loc[:, ~raw.columns.str.startswith("Unnamed")]
+    regions = []
+    for r in raw["Structure"].astype(str):
+        r = r.strip().replace(".csv", "").replace("_asy_thick", "")
+        regions.append(_ENIGMA_SUBCORTICAL.get(r, normalize_region_name(r)))
+    out = pd.DataFrame({
+        "region": regions,
+        "effect_size": pd.to_numeric(raw["d_icv"], errors="coerce"),
+        "se": pd.to_numeric(raw.get("se_icv"), errors="coerce") if "se_icv" in raw else np.nan,
+        "p_value": raw["pobs"].map(_parse_p) if "pobs" in raw else np.nan,
+        "p_fdr": raw["fdr_p"].map(_parse_p) if "fdr_p" in raw else np.nan,
+    })
+    return out.dropna(subset=["effect_size"]).reset_index(drop=True)
+
 
 def load_enigma_map(
     disorder: str,
@@ -451,85 +325,55 @@ def load_enigma_map(
     custom_dir: Optional[Union[str, Path]] = None,
 ) -> pd.DataFrame:
     """
-    Load ENIGMA meta-analytic effect sizes for a specified disorder.
+    Load real ENIGMA meta-analytic effect sizes for a disorder.
+
+    Lookup order:
+    1. User CSV ``{custom_dir or data/raw/enigma}/{disorder}_{measure}.csv``
+       with columns ``region, effect_size`` (lets users add e.g. Alzheimer's
+       maps from the literature).
+    2. Vendored ENIGMA Toolbox summary statistics (see ``ENIGMA_FILES``).
+
+    There is no synthetic fallback: if neither exists, FileNotFoundError.
 
     Parameters
     ----------
     disorder : str
-        Disorder identifier (e.g. 'schizophrenia', 'bipolar_disorder', 'mdd',
-        'epilepsy', 'ocd').
+        Disorder identifier or alias (e.g. 'schizophrenia', 'mdd', 'pd').
     measure : str
-        Neuroimaging metric: 'cortical_thickness' (default) or 'subcortical_volume'.
-    custom_dir : str or Path, optional
-        Custom directory containing cached or user ENIGMA CSV files.
+        'cortical_thickness' (68 regions) or 'subcortical_volume' (16 regions).
 
     Returns
     -------
     pd.DataFrame
-        Table with columns: ['region', 'effect_size', 'se', 'p_value'].
+        Columns: ['region', 'effect_size', 'se', 'p_value', 'p_fdr'].
+        Attribute ``df.attrs['source']`` records provenance.
     """
-    disorder_clean = disorder.lower().replace(" ", "_")
+    key = canonical_enigma_disorder(disorder)
 
-    # 1. Check custom or project directory for external CSV
     if custom_dir is None:
         try:
             custom_dir = get_project_root() / "data" / "raw" / "enigma"
         except Exception:
             custom_dir = Path("data/raw/enigma")
-
-    csv_path = Path(custom_dir) / f"{disorder_clean}_{measure}.csv"
-    if csv_path.exists():
-        df = pd.read_csv(csv_path)
-        df["region"] = df["region"].apply(normalize_region_name)
-        logger.info(f"Loaded ENIGMA map for {disorder} from {csv_path}")
-        return df
-
-    # 2. Try enigmatoolbox if installed
-    try:
-        from enigmatoolbox.datasets import load_summary_stats
-        data = load_summary_stats(disorder_clean)
-        if measure == "cortical_thickness" and "CortThick_case_vs_controls" in data:
-            series = data["CortThick_case_vs_controls"]["d_icv"]
-            df = pd.DataFrame({
-                "region": [normalize_region_name(r) for r in series.index],
-                "effect_size": series.values,
-                "se": data["CortThick_case_vs_controls"].get("se_icv", np.full_like(series.values, 0.05)),
-                "p_value": data["CortThick_case_vs_controls"].get("p_val", np.full_like(series.values, 0.01)),
-            })
-            logger.info(f"Loaded ENIGMA {disorder} from enigmatoolbox package.")
+    for name in {key, disorder.lower().replace(" ", "_")}:
+        csv_path = Path(custom_dir) / f"{name}_{measure}.csv"
+        if csv_path.exists():
+            df = pd.read_csv(csv_path)
+            df["region"] = df["region"].apply(normalize_region_name)
+            df.attrs["source"] = f"user file {csv_path}"
+            logger.info(f"Loaded user damage map for {disorder} from {csv_path}")
             return df
-    except Exception:
-        pass
 
-    # 3. Fallback: built-in curated meta-analytic effect sizes
-    if disorder_clean in _BUILTIN_EFFECT_SIZES and measure == "cortical_thickness":
-        lh_dict = _BUILTIN_EFFECT_SIZES[disorder_clean]
-        rows = []
-        for lh_reg in DK_CORTICAL_REGIONS_LH:
-            val = lh_dict.get(lh_reg, -0.2)
-            # Left hemisphere
-            rows.append({
-                "region": lh_reg,
-                "effect_size": val,
-                "se": 0.04,
-                "p_value": 0.001 if abs(val) > 0.2 else 0.02,
-            })
-            # Right hemisphere (symmetric estimate with minor natural variation)
-            rh_reg = "rh_" + lh_reg[3:]
-            rows.append({
-                "region": rh_reg,
-                "effect_size": val,
-                "se": 0.04,
-                "p_value": 0.001 if abs(val) > 0.2 else 0.02,
-            })
-
-        df = pd.DataFrame(rows)
-        logger.info(f"Loaded built-in reference ENIGMA map for {disorder} (68 regions).")
+    if key in ENIGMA_FILES and measure in ENIGMA_FILES[key]:
+        fname, citation = ENIGMA_FILES[key][measure]
+        df = read_enigma_csv(ENIGMA_RESOURCE_DIR / fname)
+        df.attrs["source"] = f"ENIGMA Toolbox: {fname} ({citation})"
         return df
 
     raise FileNotFoundError(
-        f"No ENIGMA map found for disorder '{disorder}' and measure '{measure}'. "
-        f"Expected file: {csv_path}"
+        f"No published ENIGMA map for disorder '{disorder}' / measure '{measure}'. "
+        f"Available: {available_enigma_disorders()}. To add one, place "
+        f"'{key}_{measure}.csv' (columns: region, effect_size) in {custom_dir}."
     )
 
 
@@ -841,6 +685,7 @@ def compute_damage_correlation(
 
         p_pearson_spin = (np.sum(np.abs(null_r) >= np.abs(r_pearson)) + 1.0) / (n_perm + 1.0)
         p_spearman_spin = (np.sum(np.abs(null_rho) >= np.abs(rho_spearman)) + 1.0) / (n_perm + 1.0)
+        null_r_pearson = null_r
 
     # 4. BrainSMASH distance surrogates (optional check)
     p_smash = np.nan
@@ -864,6 +709,8 @@ def compute_damage_correlation(
         "spearman_p_param": float(p_spearman_param),
         "spearman_p_spin": float(p_spearman_spin),
         "p_smash": float(p_smash),
+        "null_r_pearson": null_r_pearson,
+        "null_method": "spin" if has_coords else "label_shuffle",
     }
 
 

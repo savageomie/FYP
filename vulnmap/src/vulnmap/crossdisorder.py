@@ -73,8 +73,8 @@ def build_crossdisorder_matrix(
     enrichment_results : pd.DataFrame
         Phase 3 enrichment results.
     geneset_def : str, optional
-        Gene set definition to use (e.g. 'catalog_5e-8'). If None, prefers
-        'catalog_5e-8', falling back to first available definition per disorder.
+        Gene set definition to use (e.g. 'catalog_5e8'). If None, prefers
+        'catalog_5e8', falling back to first available definition per disorder.
     null_model : str
         Null model results to use. Default: 'spatial_coexpr'.
 
@@ -97,8 +97,8 @@ def build_crossdisorder_matrix(
         d_df = df[df["disorder"] == d]
         if geneset_def is not None and geneset_def in d_df["geneset_def"].values:
             sub = d_df[d_df["geneset_def"] == geneset_def]
-        elif "catalog_5e-8" in d_df["geneset_def"].values:
-            sub = d_df[d_df["geneset_def"] == "catalog_5e-8"]
+        elif "catalog_5e8" in d_df["geneset_def"].values:
+            sub = d_df[d_df["geneset_def"] == "catalog_5e8"]
         else:
             first_def = d_df["geneset_def"].iloc[0]
             sub = d_df[d_df["geneset_def"] == first_def]

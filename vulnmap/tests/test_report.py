@@ -86,12 +86,32 @@ class TestDocumentGenerators:
         assert "Table 1" in idx
         assert "Table 6" in idx
 
-    def test_generate_results_hypotheses_table(self, tmp_path):
+    def test_hypotheses_table_without_results_makes_no_claims(self, tmp_path):
         table = generate_results_hypotheses_table(tmp_path)
-        assert "H1: Regional Brain Vulnerability" in table
-        assert "H2: Damage Map Alignment" in table
-        assert "H3: Shared Vulnerability Architecture" in table
-        assert "H4: Cellular Mediation" in table
+        assert "SUPPORTED" not in table
+        assert "run_pipeline" in table
+
+    def test_hypotheses_table_verdicts_follow_data(self, tmp_path):
+        import json
+        (tmp_path / "processed").mkdir()
+        summary = {
+            "mode": "FAST", "n_perm": 1000,
+            "enrichment": {"n_perm": 1000, "shrinkage": [
+                {"geneset_def": "catalog_5e8", "null_model": "naive", "n_sig_fdr": 40,
+                 "n_sig_fwe": 5, "n_disorders_with_sig": 6, "n_tests": 100},
+                {"geneset_def": "catalog_5e8", "null_model": "spatial_coexpr", "n_sig_fdr": 0,
+                 "n_sig_fwe": 0, "n_disorders_with_sig": 0, "n_tests": 100},
+            ]},
+            "damage": {"n_tests": 2, "spin_n_perm": 100, "disorders": ["a"],
+                       "n_sig_param": 1, "n_sig_spin": 0, "n_sig_spin_fdr": 0,
+                       "pearson": [{"disorder": "a", "geneset_def": "x", "null_model": "naive",
+                                    "r": -0.4, "p_param": 0.01, "p_spin": 0.2, "p_fdr": 0.3}]},
+        }
+        (tmp_path / "processed" / "results_summary.json").write_text(json.dumps(summary))
+        table = generate_results_hypotheses_table(tmp_path)
+        assert "H1:" in table and "H2:" in table
+        assert table.count("**NOT SUPPORTED**") == 2  # no spatial survivors, no spin-significant r
+        assert "naive 40 -> spatial 0 (100% fewer)" in table
 
     def test_generate_methods_summary(self, mock_params, tmp_path):
         env_specs = get_environment_specs()

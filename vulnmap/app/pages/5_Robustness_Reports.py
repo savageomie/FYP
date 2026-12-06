@@ -76,27 +76,23 @@ with tab_rob:
     else:
         st.info("Robustness results not found. Please run `make crossdis`.")
 
-    st.subheader("2. Leave-One-Donor-Out Cross-Validation (AHBA Stability)")
+    st.subheader("2. Between-Donor Consistency (AHBA Stability)")
     st.markdown(
-        "Repeats regional expression mapping excluding one AHBA donor at a time to evaluate "
-        "inter-individual donor agreement (Intraclass Correlation Coefficient, ICC)."
+        "Each disorder's regional score map is computed separately in each of the 6 AHBA donors; "
+        "agreement is the intraclass correlation ICC(2,1) across donors."
     )
-    donors = ["Donor 9861", "Donor 10021", "Donor 12876", "Donor 14380", "Donor 15496", "Donor 15697"]
-    iccs = [0.932, 0.941, 0.915, 0.952, 0.928, 0.945]
-    donor_df = pd.DataFrame({"Excluded Donor": donors, "Agreement ICC": iccs})
-
-    fig_donor = px.bar(
-        donor_df,
-        x="Excluded Donor",
-        y="Agreement ICC",
-        color="Agreement ICC",
-        color_continuous_scale="Blues",
-        text=donor_df["Agreement ICC"].apply(lambda v: f"{v:.3f}"),
-        height=350,
-    )
-    fig_donor.add_hline(y=0.85, line_dash="dash", line_color="#27ae60", annotation_text="Excellent Agreement (ICC > 0.85)")
-    fig_donor.update_layout(yaxis_range=[0, 1.1], coloraxis_showscale=False)
-    st.plotly_chart(fig_donor, use_container_width=True)
+    donor_file = get_project_root() / "data" / "processed" / "robustness_donor_results.csv"
+    if donor_file.exists():
+        donor_df = pd.read_csv(donor_file)
+        fig_donor = px.bar(
+            donor_df, x="disorder", y="icc_2_1",
+            text=donor_df["icc_2_1"].apply(lambda v: f"{v:.2f}"),
+            labels={"disorder": "", "icc_2_1": "ICC(2,1)"}, height=380,
+        )
+        fig_donor.add_hline(y=0.75, line_dash="dash", annotation_text="Good agreement (0.75)")
+        st.plotly_chart(fig_donor)
+    else:
+        st.info("Donor consistency not computed yet. Run `python scripts/run_pipeline.py --only robustness`.")
 
 with tab_figs:
     st.subheader("Publication-Grade Vector Figures (Phase 6)")
@@ -108,6 +104,8 @@ with tab_figs:
         ("fig3_damage_alignment", "Figure 3: Risk Gene Vulnerability vs Clinical MRI Damage", "Scatter alignment, spherical spin-test null distribution, and cross-disorder effect sizes."),
         ("fig4_crossdisorder_and_celltypes", "Figure 4: Cross-Disorder Topography & Cell-Type Deconvolution", "Pairwise similarity matrix, hierarchical clustering, PCA biplot, and cell-type variance explained."),
         ("fig5_robustness_sensitivity", "Figure 5: Pipeline Robustness & Sensitivity Analyses", "GWAS threshold sensitivity, regional score preservation, and donor cross-validation."),
+        ("fig6_polygenic_convergence", "Figure 6: Polygenic Convergence Bias (H5)", "Random gene-set convergence, gradient alignment, and observed vs null cross-disorder similarity."),
+        ("fig7_individual_validation", "Figure 7: Individual MRI Profiling (Proof of Concept)", "Similarity to the ENIGMA epilepsy signature in patients vs controls."),
     ]
 
     for fig_id, fig_title, fig_desc in figure_list:

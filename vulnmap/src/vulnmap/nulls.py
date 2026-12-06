@@ -31,8 +31,9 @@ References
 """
 
 import warnings
+from pathlib import Path
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -516,7 +517,14 @@ class SpatialNull(NullModelBase):
 
         For each gene in the real set, find candidate replacement genes
         with Moran's I within ± tolerance.
+
+        NOTE: within-set co-expression matching (``match_coexpr``) is NOT yet
+        implemented; 'spatial_coexpr' and 'spatial_surrogate' are therefore
+        the same Moran's-I-matched null. Reported as a limitation.
         """
+        if self.match_coexpr and not getattr(self, "_warned_coexpr", False):
+            logger.warning("match_coexpr requested but not implemented; using Moran's I matching only.")
+            self._warned_coexpr = True
         if k is None:
             k = len(real_genes)
 
@@ -560,6 +568,28 @@ class SpatialNull(NullModelBase):
 # Factory function
 # =============================================================================
 
+_RESOURCES = Path(__file__).parent / "resources"
+
+
+def load_gene_annotations() -> pd.DataFrame:
+    """Ensembl gene length and GC content (bundled resource, GRCh38)."""
+    return pd.read_csv(_RESOURCES / "gene_annotations_ensembl.csv.gz")
+
+
+def dk_distance_matrix(regions: Sequence[str]) -> Optional[np.ndarray]:
+    """
+    Euclidean distance (mm) between Desikan-Killiany region centroids in MNI
+    space, for the given region order. Returns None if any region is unknown
+    (e.g. a different parcellation), in which case callers must not pretend
+    to be spatial.
+    """
+    cent = pd.read_csv(_RESOURCES / "dk_mni_centroids.csv", index_col="region")
+    if not all(r in cent.index for r in regions):
+        return None
+    xyz = cent.loc[list(regions), ["x", "y", "z"]].values
+    return np.sqrt(((xyz[:, None, :] - xyz[None, :, :]) ** 2).sum(-1))
+
+
 def create_null_model(
     name: str,
     expression_df: pd.DataFrame,
@@ -598,7 +628,10 @@ def create_null_model(
         "chunk_size": (params or {}).get("perm_chunk_size", 500),
         "use_float32": (params or {}).get("use_float32", True),
     }
-    common_kwargs.update(kwargs)
+    common_kwargs.update(
+        {k: v for k, v in kwargs.items()
+         if k not in ("gene_annotations", "distance_matrix", "precomputed_morans")}
+    )
 
     if name == "naive":
         return NaiveNull(**common_kwargs)
@@ -609,7 +642,10 @@ def create_null_model(
             n_bins_length=matched_params.get("n_bins_length", 5),
             n_bins_gc=matched_params.get("n_bins_gc", 5),
             n_bins_expr=matched_params.get("n_bins_expr", 5),
-            gene_annotations=kwargs.get("gene_annotations"),
+            gene_annotations=(
+                kwargs["gene_annotations"] if kwargs.get("gene_annotations") is not None
+                else load_gene_annotations()
+            ),
             **common_kwargs,
         )
 
@@ -619,7 +655,10 @@ def create_null_model(
             moran_tolerance=spatial_params.get("moran_tolerance", 0.1),
             coexpr_tolerance=spatial_params.get("coexpr_tolerance", 0.1),
             match_coexpr=name == "spatial_coexpr",
-            distance_matrix=kwargs.get("distance_matrix"),
+            distance_matrix=(
+                kwargs["distance_matrix"] if kwargs.get("distance_matrix") is not None
+                else dk_distance_matrix(list(expression_df.index))
+            ),
             precomputed_morans=kwargs.get("precomputed_morans"),
             **common_kwargs,
         )

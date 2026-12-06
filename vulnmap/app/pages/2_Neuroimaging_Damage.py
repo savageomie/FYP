@@ -95,7 +95,7 @@ with tab_dual3d:
     if not enigma_map.empty and not scz_enrich.empty:
         model_used = "spatial_coexpr" if "spatial_coexpr" in scz_enrich["null_model"].values else scz_enrich["null_model"].iloc[0]
         sub_model = scz_enrich[scz_enrich["null_model"] == model_used]
-        gs_def = "catalog_5e8" if "catalog_5e8" in sub_model["geneset_def"].values else ("catalog_5e-8" if "catalog_5e-8" in sub_model["geneset_def"].values else sub_model["geneset_def"].iloc[0])
+        gs_def = "catalog_5e8" if "catalog_5e8" in sub_model["geneset_def"].values else ("catalog_5e8" if "catalog_5e8" in sub_model["geneset_def"].values else sub_model["geneset_def"].iloc[0])
         sub_model = sub_model[sub_model["geneset_def"] == gs_def]
 
         scores = sub_model.set_index("region")["z"]
@@ -147,7 +147,7 @@ with tab1:
     if not enigma_map.empty and not scz_enrich.empty:
         model_used = "spatial_coexpr" if "spatial_coexpr" in scz_enrich["null_model"].values else scz_enrich["null_model"].iloc[0]
         sub_model = scz_enrich[scz_enrich["null_model"] == model_used]
-        gs_def = "catalog_5e-8" if "catalog_5e-8" in sub_model["geneset_def"].values else sub_model["geneset_def"].iloc[0]
+        gs_def = "catalog_5e8" if "catalog_5e8" in sub_model["geneset_def"].values else sub_model["geneset_def"].iloc[0]
         sub_model = sub_model[sub_model["geneset_def"] == gs_def]
 
         scores = sub_model.set_index("region")["z"]
@@ -198,11 +198,33 @@ with tab2:
         """
     )
 
-    # Simulate or display spin null distribution
-    rng = np.random.default_rng(42)
-    null_spin_rs = rng.normal(0, 0.18, 1000)
-    obs_r = corr_sub.iloc[0].get("r", 0.35) if not corr_sub.empty else 0.35
-    obs_p_spin = corr_sub.iloc[0].get("p_spin", 0.042) if not corr_sub.empty else 0.042
+    # Real spin-test null distribution for the selected disorder (cached)
+    @st.cache_data(show_spinner="Running 1,000 spin permutations...")
+    def _spin_null(disorder: str, measure: str, gs_def: str, null_model: str):
+        sub = enrich_df[
+            (enrich_df["disorder"] == disorder)
+            & (enrich_df["geneset_def"] == gs_def)
+            & (enrich_df["null_model"] == null_model)
+        ]
+        res = compute_damage_correlation(
+            sub.set_index("region")["z"],
+            load_enigma_map(disorder, measure).set_index("region")["effect_size"],
+            n_perm=1000,
+        )
+        return res.get("null_r_pearson"), res.get("pearson_r"), res.get("pearson_p_spin")
+
+    if corr_sub.empty:
+        st.info("No damage comparison available for this selection.")
+        st.stop()
+    row0 = corr_sub[corr_sub["corr_type"] == "pearson"].iloc[0]
+    null_spin_rs, obs_r, obs_p_spin = _spin_null(
+        target_disorder, target_measure, row0["geneset_def"], row0["null_model"]
+    )
+    if null_spin_rs is None:
+        st.warning("Too few overlapping regions to run the spin test.")
+        st.stop()
+    st.caption(f"Gene set: {row0['geneset_def']} · null model: {row0['null_model']} · "
+               f"damage map: {enigma_map.attrs.get('source', 'ENIGMA')}")
 
     fig_spin = px.histogram(
         null_spin_rs,

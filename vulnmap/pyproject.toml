@@ -11,3 +11,12 @@ requires-python = ">=3.9"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+vulnmap = [
+    "resources/*.csv",
+    "resources/*.csv.gz",
+    "resources/enigma/*.csv",
+    "resources/enigma/LICENSE",
+    "resources/enigma/individual_example/*.csv",
+]

@@ -82,10 +82,17 @@ class TestSphericalCoordinates:
             lh_pt = coords.loc[lh_reg].values
             rh_pt = coords.loc[rh_reg].values
 
-            # X must be opposite sign, Y and Z identical
-            assert np.isclose(lh_pt[0], -rh_pt[0], atol=1e-5)
-            assert np.isclose(lh_pt[1], rh_pt[1], atol=1e-5)
-            assert np.isclose(lh_pt[2], rh_pt[2], atol=1e-5)
+            # Measured centroids: hemispheres are only approximately mirror
+            # images, so the mirrored RH centroid must lie within 40 degrees
+            # of the LH centroid (homologous parcels, not exact copies).
+            mirrored = rh_pt * np.array([-1.0, 1.0, 1.0])
+            angle = np.degrees(np.arccos(np.clip(np.dot(lh_pt, mirrored), -1, 1)))
+            assert angle < 40, f"{lh_reg}: {angle:.1f} deg"
+        # And the RH is NOT an exact copy of the LH (regression guard)
+        assert not np.allclose(
+            coords.loc[DK_CORTICAL_REGIONS_LH].values[:, 1:],
+            coords.loc[["rh_" + r[3:] for r in DK_CORTICAL_REGIONS_LH]].values[:, 1:],
+        )
 
 
 # =============================================================================

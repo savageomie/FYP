@@ -151,17 +151,11 @@ def get_expression_matrix() -> pd.DataFrame:
             expr_df.index = DK_ALL_REGIONS
         return expr_df
 
-    # Fallback to realistic synthetic benchmark matrix
-    rng = np.random.default_rng(42)
-    genes = [
-        "DRD2", "COMT", "GRIN2A", "CACNA1C", "DISC1", "BDNF", "NRG1",
-        "APOE", "APP", "MAPT", "SNCA", "LRRK2", "PARK7", "PINK1",
-        "HTR2A", "SLC6A4", "SNAP25", "SYP", "SYN1", "NEFL", "GFAP",
-        "AIF1", "CD68", "MBP", "MOG", "OLIG2", "PECAM1", "VWF"
-    ] + [f"GENE_{i:04d}" for i in range(500)]
-
-    mat = rng.standard_normal((len(DK_ALL_REGIONS), len(genes)))
-    return pd.DataFrame(mat, index=DK_ALL_REGIONS, columns=genes)
+    # No synthetic fallback: results computed on random data are meaningless.
+    raise FileNotFoundError(
+        "AHBA expression matrix not found in data/interim/. Build it once with "
+        "`make expression` (downloads ~4 GB of Allen Human Brain Atlas data)."
+    )
 
 
 # =============================================================================

@@ -310,15 +310,9 @@ def run_celltype_analysis(
         cache_dir = get_project_root() / "data" / "interim"
         expression_df = load_cached_dataframe(cache_dir, "expression_desikan_killiany")
         if expression_df is None:
-            # Fallback to synthetic expression for pilot
-            from vulnmap.damage import DK_ALL_REGIONS
-            rng = np.random.default_rng(42)
-            markers_df_temp = load_celltype_markers(marker_file)
-            dummy_genes = list(markers_df_temp["gene"].unique()) + [f"GENE_{i}" for i in range(100)]
-            expression_df = pd.DataFrame(
-                rng.standard_normal((len(DK_ALL_REGIONS), len(dummy_genes))),
-                index=DK_ALL_REGIONS,
-                columns=dummy_genes,
+            raise FileNotFoundError(
+                "AHBA expression matrix not cached in data/interim/. Run "
+                "`make expression` first (no synthetic fallback)."
             )
         elif not isinstance(expression_df.index[0], str):
             from vulnmap.damage import DK_ALL_REGIONS

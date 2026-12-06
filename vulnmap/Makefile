@@ -14,11 +14,14 @@
 #   make figures     - Run Phase 6 (visualization)
 #   make app         - Run Phase 7 (Streamlit app)
 #   make report      - Run Phase 8 (thesis write-up and reports)
-#   make analysis    - Run Phases 1-5 end to end
+#   make pipeline    - Run all analyses on real data (needs expression + genesets)
+#   make convergence - Polygenic convergence analysis (H5)
+#   make individual-validation - Validate individual MRI profiling
+#   make analysis    - Run Phases 1-9 end to end
 #   make all         - Run everything
 #   make clean       - Remove cached/interim data
 
-.PHONY: install test test-slow expression genesets enrichment damage celltypes crossdis figures app report analysis all clean
+.PHONY: install test test-slow expression genesets enrichment damage celltypes crossdis figures app report analysis all clean convergence individual-validation pipeline pipeline-full
 
 PYTHON ?= python
 PYTEST ?= pytest
@@ -64,8 +67,23 @@ app:
 report:
 	$(PYTHON) -c "from vulnmap.report import generate_all_reports; generate_all_reports()"
 
+convergence:
+	$(PYTHON) scripts/run_pipeline.py --only convergence
+
+individual-validation:
+	$(PYTHON) scripts/run_pipeline.py --only individual
+
+# Full real-data pipeline (after `make expression genesets`): enrichment ->
+# damage -> cell types -> cross-disorder -> robustness -> convergence ->
+# individual validation -> figures -> report
+pipeline:
+	$(PYTHON) scripts/run_pipeline.py
+
+pipeline-full:
+	$(PYTHON) scripts/run_pipeline.py --full
+
 # --- Composite targets ---
-analysis: expression genesets enrichment damage celltypes crossdis
+analysis: expression genesets pipeline
 
 all: install test analysis figures
 

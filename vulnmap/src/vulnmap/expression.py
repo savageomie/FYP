@@ -132,6 +132,79 @@ def get_parcellation_info(parcellation: str) -> Dict[str, Any]:
 # Expression matrix construction
 # =============================================================================
 
+_DK_SUBCORTEX_NAMES = {
+    "thalamusproper": "Thalamus-Proper", "thalamus": "Thalamus-Proper",
+    "caudate": "Caudate", "putamen": "Putamen", "pallidum": "Pallidum",
+    "accumbensarea": "Accumbens-area", "hippocampus": "Hippocampus",
+    "amygdala": "Amygdala",
+}
+
+
+def dk_region_name_map(atlas_info: pd.DataFrame) -> Dict[int, str]:
+    """
+    Map abagen Desikan-Killiany label IDs to VulnMap region names.
+
+    abagen orders labels as: left cortex (1-34), left subcortex (35-41),
+    right cortex (42-75), right subcortex (76-82), brainstem (83). Regions
+    must therefore be named by ID, never by row position. The brainstem
+    (no ENIGMA counterpart) is omitted.
+    """
+    if isinstance(atlas_info, (str, Path)):
+        atlas_info = pd.read_csv(atlas_info)
+    names = {}
+    for _, r in atlas_info.iterrows():
+        label = str(r["label"]).lower()
+        if r["structure"] == "cortex":
+            names[int(r["id"])] = f"{'lh' if r['hemisphere'] == 'L' else 'rh'}_{label}"
+        elif label in _DK_SUBCORTEX_NAMES:
+            side = "Left" if r["hemisphere"] == "L" else "Right"
+            names[int(r["id"])] = f"{side}-{_DK_SUBCORTEX_NAMES[label]}"
+    return names
+
+
+def apply_dk_region_names(df: pd.DataFrame, atlas_info: pd.DataFrame) -> pd.DataFrame:
+    """Rename an abagen regions x genes matrix (index = label IDs) to region
+    names and order rows as ``vulnmap.damage.DK_ALL_REGIONS``."""
+    from vulnmap.damage import DK_ALL_REGIONS
+
+    if isinstance(df.index[0], str) and df.index[0] in DK_ALL_REGIONS:
+        return df.reindex([r for r in DK_ALL_REGIONS if r in df.index])
+    mapping = dk_region_name_map(atlas_info)
+    out = df.loc[[i for i in df.index if int(i) in mapping]].copy()
+    out.index = [mapping[int(i)] for i in out.index]
+    out.index.name = "region"
+    missing = [r for r in DK_ALL_REGIONS if r not in out.index]
+    if missing:
+        logger.warning(f"Regions missing after DK naming: {missing}")
+    return out.reindex([r for r in DK_ALL_REGIONS if r in out.index])
+
+
+def _patch_abagen_for_numpy2() -> None:
+    """
+    Compatibility shim for abagen 0.1.3 under NumPy >= 2.
+
+    abagen's ``AtlasTree._assign_sample`` can return a 1-element array when
+    two parcels tie (via ``closest_centroid``); NumPy 2 refuses to store that
+    in a scalar slot ("setting an array element with a sequence"). We unwrap
+    it to a scalar. ``np.row_stack`` (removed in NumPy 2) is aliased too.
+    The label chosen is unchanged; only its container type differs.
+    """
+    if not hasattr(np, "row_stack"):
+        np.row_stack = np.vstack
+    from abagen import matching
+
+    orig = matching.AtlasTree._assign_sample
+    if getattr(orig, "_vulnmap_patched", False):
+        return
+
+    def _assign_sample(self, possible, sample):
+        out = orig(self, possible, sample)
+        return np.asarray(out).ravel()[0] if np.ndim(out) else out
+
+    _assign_sample._vulnmap_patched = True
+    matching.AtlasTree._assign_sample = _assign_sample
+
+
 def build_expression(
     parcellation: str = "desikan_killiany",
     probe_selection: str = "diff_stability",
@@ -276,6 +349,7 @@ def build_expression(
         "normal gene activity, not disease-state changes."
     )
 
+    _patch_abagen_for_numpy2()
     with Timer("abagen.get_expression_data"):
         result = abagen.get_expression_data(
             atlas_img,
@@ -320,6 +394,11 @@ def build_expression(
     logger.info(f"  Regions: {group_expr.shape[0]}, Genes: {group_expr.shape[1]}")
     if donor_dfs:
         logger.info(f"  Per-donor matrices: {len(donor_dfs)}")
+
+    # --- Name regions explicitly by atlas label ID (never by position) ---
+    if parcellation == "desikan_killiany":
+        group_expr = apply_dk_region_names(group_expr, atlas_info)
+        donor_dfs = [apply_dk_region_names(d, atlas_info) for d in donor_dfs]
 
     # --- Quality checks ---
     n_regions, n_genes = group_expr.shape

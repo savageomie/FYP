@@ -2,7 +2,7 @@
 
 **Project Title:** Mapping Regional Human Brain Vulnerability from Risk-Gene Expression & Spatially Aware Null Models  
 **Framework:** VulnMap  
-**Date Generated:** 2026-10-05 22:22:00  
+**Date Generated:** 2026-12-05 13:51:52  
 
 ---
 

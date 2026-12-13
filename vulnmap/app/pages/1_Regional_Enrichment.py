@@ -17,11 +17,12 @@ import plotly.express as px
 import plotly.graph_objects as go
 
 from vulnmap.app_service import load_app_datasets, get_available_disorders, get_available_null_models
+from vulnmap.nulls import NULL_LABELS
 from vulnmap.brain3d import create_3d_brain_plot
 
 st.set_page_config(page_title="Regional Enrichment | VulnMap", page_icon="📊", layout="wide")
 
-st.title("📊 Regional Brain Enrichment & Null Model Shrinkage")
+st.title("Regional brain enrichment")
 st.markdown(
     "Test **Hypothesis 1**: *Does regional brain vulnerability follow risk-gene expression, "
     "and does the observed significance survive spatial autocorrelation control?*"
@@ -45,7 +46,7 @@ available_defs = sorted(list(disorder_sub["geneset_def"].unique()))
 selected_def = st.sidebar.selectbox("GWAS Significance Threshold", available_defs, index=0)
 
 available_nulls = get_available_null_models(disorder_sub)
-selected_null = st.sidebar.selectbox("Null Model Audit", available_nulls, index=0)
+selected_null = st.sidebar.selectbox("Gene-set null", available_nulls, format_func=lambda name: NULL_LABELS.get(name, name))
 
 fdr_alpha = st.sidebar.slider("FDR Significance Threshold (α)", min_value=0.01, max_value=0.10, value=0.05, step=0.01)
 
@@ -62,6 +63,10 @@ if filtered_df.empty:
 # Recompute significance based on dynamic slider
 p_col = "p_fdr" if "p_fdr" in filtered_df.columns else "p_emp"
 filtered_df["is_sig"] = filtered_df[p_col] < fdr_alpha
+run_id = data["release"].get("run_id", "Unversioned")
+n_perm = int(filtered_df["n_perm"].iat[0])
+fdr_scope = "Across regions within this disorder, gene set and null"
+st.caption(f"Release {run_id} · {NULL_LABELS.get(selected_null, selected_null)} · {n_perm:,} permutations · BH-FDR {fdr_scope.lower()}")
 
 # Clean region names for presentation
 filtered_df["region_clean"] = (
@@ -93,10 +98,10 @@ with m4:
 st.write("")
 
 # Main Visualizations Tabs
-tab_3d, tab_profile, tab_shrinkage, tab_table = st.tabs([
+tab_3d, tab_profile, tab_nulls, tab_table = st.tabs([
     "🧠 Interactive 3D Brain Topography",
     "📊 Regional Vulnerability Profile",
-    "📉 Null Model Shrinkage Effect",
+    "Null model comparison",
     "📑 Data Table & Export",
 ])
 
@@ -180,38 +185,19 @@ with tab_profile:
     )
     st.plotly_chart(fig, use_container_width=True)
 
-with tab_shrinkage:
-    st.subheader("The Null Model Shrinkage Phenomenon")
-    st.markdown(
-        """
-        **Methodological Insight**: Naive null models (randomly shuffling gene labels across the genome)
-        assume genes are spatially independent. In real brain tissue, co-expression and spatial autocorrelation
-        induce spurious regional correlations. Notice how the number of "significant" regions shrinks dramatically
-        when comparing **Naive** to **Matched** and **Spatial Co-expression** null models!
-        """
+with tab_nulls:
+    comparison = disorder_sub.loc[disorder_sub["geneset_def"] == selected_def]
+    significant = comparison[p_col] < fdr_alpha
+    counts = comparison.assign(
+        Higher=significant & comparison["z"].gt(0),
+        Lower=significant & comparison["z"].lt(0),
+    ).groupby("null_model")[["Higher", "Lower"]].sum().reset_index()
+    counts["null_model"] = counts["null_model"].map(NULL_LABELS).fillna(counts["null_model"])
+    fig = px.bar(
+        counts, x="null_model", y=["Higher", "Lower"], barmode="group",
+        labels={"null_model": "Gene-set null", "value": f"Regions at FDR < {fdr_alpha:.2f}", "variable": "Expression relative to null"},
     )
-
-    # Compute shrinkage across null models for current disorder
-    shrinkage_df = (
-        disorder_sub[disorder_sub["geneset_def"] == selected_def]
-        .groupby("null_model")[p_col]
-        .apply(lambda s: (s < fdr_alpha).sum())
-        .reset_index(name="n_significant")
-    )
-
-    fig_shrink = px.bar(
-        shrinkage_df,
-        x="null_model",
-        y="n_significant",
-        color="null_model",
-        color_discrete_sequence=["#e74c3c", "#f39c12", "#2980b9", "#27ae60"],
-        text="n_significant",
-        labels={"null_model": "Null Model Specification", "n_significant": "Significant Regions (FDR < 0.05)"},
-        title=f"Significant Parcel Shrinkage: {selected_disorder.replace('_', ' ').title()}",
-    )
-    fig_shrink.update_traces(textposition="outside")
-    fig_shrink.update_layout(showlegend=False, yaxis_title="Significant Region Count", height=400)
-    st.plotly_chart(fig_shrink, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
 
 with tab_table:
     st.subheader("Regional Vulnerability Statistics")
@@ -230,7 +216,10 @@ with tab_table:
     )
     st.dataframe(table_view, use_container_width=True, height=450)
 
-    csv_data = table_view.to_csv(index=False).encode("utf-8")
+    csv_data = filtered_df.assign(
+        release_id=run_id, null_label=NULL_LABELS.get(selected_null, selected_null),
+        fdr_scope=fdr_scope, fdr_alpha=fdr_alpha,
+    ).to_csv(index=False).encode("utf-8")
     st.download_button(
         label="📥 Download Regional Enrichment CSV",
         data=csv_data,

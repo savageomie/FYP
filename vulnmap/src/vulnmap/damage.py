@@ -585,12 +585,23 @@ def generate_brainsmash_surrogates(
 # Spatial Correlation & Statistical Testing
 # =============================================================================
 
+def _pearson_against_map(maps: np.ndarray, target: np.ndarray) -> np.ndarray:
+    centered_maps = maps - maps.mean(axis=1, keepdims=True)
+    centered_target = target - target.mean()
+    numerator = np.einsum("ij,j->i", centered_maps, centered_target)
+    denominator = np.linalg.norm(centered_maps, axis=1) * np.linalg.norm(centered_target)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        return np.clip(numerator / denominator, -1, 1)
+
+
 def compute_damage_correlation(
     enrichment_scores: pd.Series,
     damage_map: pd.Series,
     coords_df: Optional[pd.DataFrame] = None,
     n_perm: int = 1000,
     seed: int = 42,
+    spin_cache: Optional[Dict[tuple, np.ndarray]] = None,
+    run_brainsmash: bool = True,
 ) -> Dict[str, Any]:
     """
     Compute spatial correlation between genetic enrichment and neuroimaging damage map.
@@ -655,22 +666,24 @@ def compute_damage_correlation(
 
     if has_coords:
         coords_subset = coords_df.loc[common_regions].values
-        spin_perms = spin_test_permutations(coords_subset, n_perm=n_perm, seed=seed)
+        cache_key = (coords_subset.shape, coords_subset.tobytes(), n_perm, seed)
+        spin_perms = spin_cache.get(cache_key) if spin_cache is not None else None
+        if spin_perms is None:
+            spin_perms = spin_test_permutations(coords_subset, n_perm=n_perm, seed=seed)
+            if spin_cache is not None:
+                spin_cache[cache_key] = spin_perms
 
-        # Null distribution of correlation under spin permutations
-        null_r_pearson = np.zeros(n_perm)
-        null_rho_spearman = np.zeros(n_perm)
-
-        for p_idx in range(n_perm):
-            x_perm = x[spin_perms[p_idx]]
-            null_r_pearson[p_idx] = stats.pearsonr(x_perm, y)[0]
-            null_rho_spearman[p_idx] = stats.spearmanr(x_perm, y)[0]
+        null_r_pearson = _pearson_against_map(x[spin_perms], y)
+        x_rank = stats.rankdata(x)
+        y_rank = stats.rankdata(y)
+        null_rho_spearman = _pearson_against_map(x_rank[spin_perms], y_rank)
 
         # Two-sided spin p-values
-        b_pearson = np.sum(np.abs(null_r_pearson) >= np.abs(r_pearson))
+        b_pearson = np.sum(np.abs(null_r_pearson) >= np.abs(r_pearson) - 1e-14)
         p_pearson_spin = (b_pearson + 1.0) / (n_perm + 1.0)
 
-        b_spearman = np.sum(np.abs(null_rho_spearman) >= np.abs(rho_spearman))
+        rank_rho = stats.pearsonr(x_rank, y_rank).statistic
+        b_spearman = np.sum(np.abs(null_rho_spearman) >= np.abs(rank_rho) - 1e-14)
         p_spearman_spin = (b_spearman + 1.0) / (n_perm + 1.0)
     else:
         # Fallback to random label shuffle (with documented caveat)
@@ -690,11 +703,11 @@ def compute_damage_correlation(
     # 4. BrainSMASH distance surrogates (optional check)
     p_smash = np.nan
     try:
-        if has_coords:
+        if has_coords and run_brainsmash:
             D = cdist(coords_subset, coords_subset)
             surrogates = generate_brainsmash_surrogates(x, D, n_perm=min(n_perm, 500), seed=seed)
             if surrogates is not None:
-                smash_rs = [stats.pearsonr(s, y)[0] for s in surrogates]
+                smash_rs = _pearson_against_map(surrogates, y)
                 b_smash = np.sum(np.abs(smash_rs) >= np.abs(r_pearson))
                 p_smash = (b_smash + 1.0) / (len(smash_rs) + 1.0)
     except Exception:
@@ -772,6 +785,9 @@ def run_damage_comparison(
         disorders = list(enrichment_results["disorder"].unique())
 
     all_rows = []
+    histogram_rows = []
+    spin_cache = {}
+    histogram_edges = np.linspace(-1, 1, 41)
 
     for disorder in disorders:
         # Check if we have damage maps for this disorder
@@ -785,6 +801,10 @@ def run_damage_comparison(
 
         # Filter enrichment results for this disorder
         d_enrich = enrichment_results[enrichment_results["disorder"] == disorder]
+        # Older releases contain two labels for the same regional null.
+        # Count that model once in the downstream multiple-testing family.
+        from vulnmap.nulls import distinct_null_results
+        d_enrich = distinct_null_results(d_enrich)
 
         for (gs_def, null_model), group in d_enrich.groupby(["geneset_def", "null_model"]):
             enrich_series = group.set_index("region")["z"]
@@ -794,7 +814,28 @@ def run_damage_comparison(
                 damage_map=damage_series,
                 n_perm=spin_n_perm,
                 seed=seed,
+                spin_cache=spin_cache,
+                run_brainsmash=damage_params.get("run_brainsmash", True),
             )
+            null_r = corr_stats.get("null_r_pearson")
+            if null_r is not None and np.isfinite(null_r).all():
+                counts, _ = np.histogram(np.clip(null_r, -1, 1), bins=histogram_edges)
+                histogram_rows.extend(
+                    {
+                        "disorder": disorder,
+                        "measure": "cortical_thickness",
+                        "geneset_def": gs_def,
+                        "null_model": null_model,
+                        "null_method": corr_stats["null_method"],
+                        "n_perm": spin_n_perm,
+                        "r": corr_stats["pearson_r"],
+                        "p_spin": corr_stats["pearson_p_spin"],
+                        "bin_left": left,
+                        "bin_right": right,
+                        "count": int(count),
+                    }
+                    for left, right, count in zip(histogram_edges, histogram_edges[1:], counts)
+                )
 
             # Pearson record
             all_rows.append({
@@ -840,6 +881,10 @@ def run_damage_comparison(
     csv_path = output_dir / "damage_comparison_results.csv"
     results_df.to_parquet(parquet_path, index=False)
     results_df.to_csv(csv_path, index=False)
+    pd.DataFrame(histogram_rows, columns=[
+        "disorder", "measure", "geneset_def", "null_model", "null_method",
+        "n_perm", "r", "p_spin", "bin_left", "bin_right", "count",
+    ]).to_csv(output_dir / "damage_spin_histograms.csv", index=False)
     logger.info(f"[OK] Damage comparison results saved to {parquet_path}")
 
     return results_df

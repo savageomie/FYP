@@ -1,0 +1,997 @@
+{
+  "mode": "FULL",
+  "seed": 42,
+  "enrichment": {
+    "n_perm": 10000,
+    "counts": [
+      {
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "n_tests": 1230,
+        "n_sig_fdr": 15,
+        "n_sig_fwe": 13,
+        "higher": 6,
+        "lower": 9,
+        "n_disorders_with_sig": 4
+      },
+      {
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "n_tests": 1230,
+        "n_sig_fdr": 37,
+        "n_sig_fwe": 7,
+        "higher": 17,
+        "lower": 20,
+        "n_disorders_with_sig": 7
+      },
+      {
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "n_tests": 1230,
+        "n_sig_fdr": 37,
+        "n_sig_fwe": 8,
+        "higher": 17,
+        "lower": 20,
+        "n_disorders_with_sig": 8
+      },
+      {
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "n_tests": 1230,
+        "n_sig_fdr": 23,
+        "n_sig_fwe": 7,
+        "higher": 9,
+        "lower": 14,
+        "n_disorders_with_sig": 3
+      },
+      {
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "n_tests": 1230,
+        "n_sig_fdr": 34,
+        "n_sig_fwe": 6,
+        "higher": 15,
+        "lower": 19,
+        "n_disorders_with_sig": 6
+      },
+      {
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "n_tests": 1230,
+        "n_sig_fdr": 39,
+        "n_sig_fwe": 6,
+        "higher": 19,
+        "lower": 20,
+        "n_disorders_with_sig": 7
+      }
+    ]
+  },
+  "damage": {
+    "n_tests": 96,
+    "spin_n_perm": 10000,
+    "disorders": [
+      "adhd",
+      "autism",
+      "bipolar_disorder",
+      "epilepsy",
+      "major_depressive_disorder",
+      "ocd",
+      "parkinsons_disease",
+      "schizophrenia"
+    ],
+    "pearson": [
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.06984049665175704,
+        "p_param": 0.5714387781517776,
+        "p_spin": 0.7545245475452454,
+        "p_fdr": 0.9173766167687029
+      },
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.037345817886697115,
+        "p_param": 0.7623795947536542,
+        "p_spin": 0.8772122787721228,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.033701056184516444,
+        "p_param": 0.7849829829175593,
+        "p_spin": 0.89001099890011,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": 0.0475593557075563,
+        "p_param": 0.7001399755178734,
+        "p_spin": 0.8263173682631737,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": 0.05183707344505595,
+        "p_param": 0.6746192334543082,
+        "p_spin": 0.8201179882011799,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "schizophrenia",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": 0.04019552920331678,
+        "p_param": 0.744842666474079,
+        "p_spin": 0.8629137086291371,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.21188614105879908,
+        "p_param": 0.08280832197632182,
+        "p_spin": 0.1730826917308269,
+        "p_fdr": 0.41539846015398457
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": 0.047452325057657875,
+        "p_param": 0.7007829236977888,
+        "p_spin": 0.774022597740226,
+        "p_fdr": 0.9288271172882713
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": 0.04002291134450225,
+        "p_param": 0.7459013770578066,
+        "p_spin": 0.7989201079892011,
+        "p_fdr": 0.9465488233785316
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": 0.12968346037450587,
+        "p_param": 0.2918693688935347,
+        "p_spin": 0.47585241475852413,
+        "p_fdr": 0.7742683358782766
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": 0.20900450458937603,
+        "p_param": 0.08717550573932856,
+        "p_spin": 0.23327667233276672,
+        "p_fdr": 0.497656900976569
+      },
+      {
+        "disorder": "bipolar_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": 0.21487749274018558,
+        "p_param": 0.07845999089761713,
+        "p_spin": 0.20837916208379162,
+        "p_fdr": 0.45944496459444967
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.5161753646084282,
+        "p_param": 6.622740981498313e-06,
+        "p_spin": 0.004299570042995701,
+        "p_fdr": 0.021724143375136173
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.2851324520334509,
+        "p_param": 0.018432044837683334,
+        "p_spin": 0.15648435156484353,
+        "p_fdr": 0.4060134527087832
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.2932367574973612,
+        "p_param": 0.015229676608491772,
+        "p_spin": 0.13958604139586042,
+        "p_fdr": 0.3722294437222945
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": -0.13570513354399577,
+        "p_param": 0.2698448575004307,
+        "p_spin": 0.5874412558744125,
+        "p_fdr": 0.8007762604021288
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": -0.19982293036765592,
+        "p_param": 0.10231017861653187,
+        "p_spin": 0.39846015398460155,
+        "p_fdr": 0.7356187458177259
+      },
+      {
+        "disorder": "major_depressive_disorder",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": -0.17908595604515917,
+        "p_param": 0.14394861690086536,
+        "p_spin": 0.4527547245275472,
+        "p_fdr": 0.7625342728885006
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": 0.3906993294206379,
+        "p_param": 0.0009876046690892593,
+        "p_spin": 0.005599440055994401,
+        "p_fdr": 0.025597440255974404
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": 0.5968626699123922,
+        "p_param": 7.790211529519942e-08,
+        "p_spin": 0.0018998100189981002,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": 0.5940526738374665,
+        "p_param": 9.284440701373709e-08,
+        "p_spin": 0.0018998100189981002,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": 0.4034613516837937,
+        "p_param": 0.0006458272688939133,
+        "p_spin": 0.004999500049995001,
+        "p_fdr": 0.023997600239976002
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": 0.5564797978701587,
+        "p_param": 8.331028951700196e-07,
+        "p_spin": 0.0018998100189981002,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "adhd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": 0.5578826061793001,
+        "p_param": 7.712669862172282e-07,
+        "p_spin": 0.0018998100189981002,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": 0.010553010631890276,
+        "p_param": 0.9319343900670277,
+        "p_spin": 0.9616038396160383,
+        "p_fdr": 0.9820634957780817
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.096253855550506,
+        "p_param": 0.4349027794239006,
+        "p_spin": 0.7386261373862614,
+        "p_fdr": 0.9173766167687029
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.09504057132435664,
+        "p_param": 0.4407413250887675,
+        "p_spin": 0.7467253274672533,
+        "p_fdr": 0.9173766167687029
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": -0.1819027478905539,
+        "p_param": 0.13764572595864244,
+        "p_spin": 0.5555444455554445,
+        "p_fdr": 0.784298040784157
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": -0.2180279139855916,
+        "p_param": 0.07407877576594162,
+        "p_spin": 0.5038496150384961,
+        "p_fdr": 0.7810665087337421
+      },
+      {
+        "disorder": "autism",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": -0.21199934674154072,
+        "p_param": 0.08264035987617502,
+        "p_spin": 0.5181481851814819,
+        "p_fdr": 0.7810665087337421
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.35470363671097765,
+        "p_param": 0.002998586729189936,
+        "p_spin": 0.0036996300369963003,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.42023789900354785,
+        "p_param": 0.0003599429420203308,
+        "p_spin": 0.0026997300269973002,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.42682824449329937,
+        "p_param": 0.0002836846897352333,
+        "p_spin": 0.0024997500249975004,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": -0.3535120177681559,
+        "p_param": 0.0031043278502804377,
+        "p_spin": 0.0065993400659934,
+        "p_fdr": 0.027197280271972806
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": -0.4119997052616146,
+        "p_param": 0.00048145263944071023,
+        "p_spin": 0.0034996500349965005,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "ocd",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": -0.40994221064884495,
+        "p_param": 0.0005171328345319339,
+        "p_spin": 0.0035996400359964,
+        "p_fdr": 0.021331200213312
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.17222798417525256,
+        "p_param": 0.16019484110366952,
+        "p_spin": 0.3254674532546745,
+        "p_fdr": 0.6376505206622195
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.1019338219353884,
+        "p_param": 0.4081569025377089,
+        "p_spin": 0.6340365963403659,
+        "p_fdr": 0.8453821284538212
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.11928052693489764,
+        "p_param": 0.3326245264956672,
+        "p_spin": 0.5922407759224078,
+        "p_fdr": 0.8007762604021288
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": -0.29735762549115363,
+        "p_param": 0.013793607196777035,
+        "p_spin": 0.10798920107989202,
+        "p_fdr": 0.304910685402048
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": -0.26990827218550184,
+        "p_param": 0.026017873203531078,
+        "p_spin": 0.21057894210578942,
+        "p_fdr": 0.45944496459444967
+      },
+      {
+        "disorder": "epilepsy",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": -0.31203051733468234,
+        "p_param": 0.009586753673092146,
+        "p_spin": 0.16298370162983702,
+        "p_fdr": 0.4117482988543251
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_1e5",
+        "null_model": "matched",
+        "r": -0.07698666249481942,
+        "p_param": 0.5326239949557112,
+        "p_spin": 0.5666433356664333,
+        "p_fdr": 0.7883733365793855
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_1e5",
+        "null_model": "naive",
+        "r": -0.36151317728497884,
+        "p_param": 0.002453631431896348,
+        "p_spin": 0.019598040195980403,
+        "p_fdr": 0.06271372862713728
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_1e5",
+        "null_model": "spatial_coexpr",
+        "r": -0.3907738164870567,
+        "p_param": 0.0009852072304795917,
+        "p_spin": 0.014298570142985701,
+        "p_fdr": 0.04902366906166526
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_5e8",
+        "null_model": "matched",
+        "r": -0.046150429468778925,
+        "p_param": 0.7086202444719107,
+        "p_spin": 0.7549245075492451,
+        "p_fdr": 0.9173766167687029
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_5e8",
+        "null_model": "naive",
+        "r": -0.16665782423680228,
+        "p_param": 0.17435662670437196,
+        "p_spin": 0.36806319368063195,
+        "p_fdr": 0.7028003082044737
+      },
+      {
+        "disorder": "parkinsons_disease",
+        "geneset_def": "catalog_5e8",
+        "null_model": "spatial_coexpr",
+        "r": -0.21291435321160085,
+        "p_param": 0.08129265760810697,
+        "p_spin": 0.29027097290270976,
+        "p_fdr": 0.5805419458054195
+      }
+    ],
+    "n_sig_param": 20,
+    "n_sig_spin": 15,
+    "n_sig_spin_fdr": 14
+  },
+  "crossdisorder": {
+    "mean_pairwise_r": 0.4296278279788822,
+    "h3": {
+      "delta_obs": 0.42794966323094014,
+      "mean_within_psychiatric": 0.8411762250735481,
+      "mean_psych_vs_neuro": 0.4132265618426079,
+      "p_value": 0.0013998600139986002,
+      "n_perm": 10000,
+      "supported": true,
+      "status": "Supported"
+    }
+  },
+  "convergence": {
+    "naive_mean_r_obs": 0.5149335140306391,
+    "naive_mean_r_null": 0.5468607096301555,
+    "naive_mean_r_excess": -0.03192719559951628,
+    "naive_n_pairs": 91,
+    "naive_n_sig_fdr": 0,
+    "naive_frac_explained": 1.0112823969765086,
+    "gradient_matched_mean_r_obs": 0.5149335140306391,
+    "gradient_matched_mean_r_null": 0.5552884018474388,
+    "gradient_matched_mean_r_excess": -0.04035488781679956,
+    "gradient_matched_n_pairs": 91,
+    "gradient_matched_n_sig_fdr": 0,
+    "gradient_matched_frac_explained": 1.0324898196146768,
+    "curve": [
+      {
+        "k": 5,
+        "r_pc1_mean": 0.4188971427450673,
+        "r_pc1_sd": 0.24880986925666487,
+        "r_pair_mean": 0.042530343806590834,
+        "r_pair_sd": 0.3277310845408018,
+        "r_pair_q05": -0.5063793338095764,
+        "r_pair_q95": 0.5399117155326187
+      },
+      {
+        "k": 10,
+        "r_pc1_mean": 0.41938195358799546,
+        "r_pc1_sd": 0.24743491846431012,
+        "r_pair_mean": 0.06100730343378491,
+        "r_pair_sd": 0.3266935030558407,
+        "r_pair_q05": -0.4876240001098381,
+        "r_pair_q95": 0.6037533482420328
+      },
+      {
+        "k": 20,
+        "r_pc1_mean": 0.3920129209304113,
+        "r_pc1_sd": 0.2459831090687316,
+        "r_pair_mean": 0.1069307925648508,
+        "r_pair_sd": 0.30584147411192336,
+        "r_pair_q05": -0.41767011158122147,
+        "r_pair_q95": 0.5975765179363638
+      },
+      {
+        "k": 50,
+        "r_pc1_mean": 0.3481039990902542,
+        "r_pc1_sd": 0.2161570609387783,
+        "r_pair_mean": 0.2844081833607759,
+        "r_pair_sd": 0.2658860065679574,
+        "r_pair_q05": -0.17861871000174737,
+        "r_pair_q95": 0.6808376429080237
+      },
+      {
+        "k": 100,
+        "r_pc1_mean": 0.3150118036957633,
+        "r_pc1_sd": 0.20289030305658376,
+        "r_pair_mean": 0.43184526583581123,
+        "r_pair_sd": 0.21033026280863792,
+        "r_pair_q05": 0.049102936210895315,
+        "r_pair_q95": 0.7289562708531183
+      },
+      {
+        "k": 200,
+        "r_pc1_mean": 0.29432753216795676,
+        "r_pc1_sd": 0.1873094276505651,
+        "r_pair_mean": 0.5800463468779004,
+        "r_pair_sd": 0.17567928740225192,
+        "r_pair_q05": 0.23809142099747974,
+        "r_pair_q95": 0.8094196115654853
+      },
+      {
+        "k": 400,
+        "r_pc1_mean": 0.22627810506285465,
+        "r_pc1_sd": 0.1544480330628726,
+        "r_pair_mean": 0.7446891590891198,
+        "r_pair_sd": 0.11860332027806252,
+        "r_pair_q05": 0.5212986822650375,
+        "r_pair_q95": 0.8993381174849869
+      },
+      {
+        "k": 800,
+        "r_pc1_mean": 0.16735080423665097,
+        "r_pc1_sd": 0.11683199646612517,
+        "r_pair_mean": 0.8441264273154556,
+        "r_pair_sd": 0.079006453762519,
+        "r_pair_q05": 0.6760025233490286,
+        "r_pair_q95": 0.9380759882983675
+      }
+    ],
+    "corr_setsize_vs_abs_r_pc1": -0.18305807970129914,
+    "gradient_variance_explained": [
+      0.2983845139900136,
+      0.1405945790625613,
+      0.1098835255108395
+    ],
+    "n_draws": 1000
+  },
+  "pair_tests": {
+    "gradient_matched": {
+      "nominal": 6,
+      "min_fdr": 0.5454545454545454
+    },
+    "naive": {
+      "nominal": 19,
+      "min_fdr": 0.0606060606060606
+    }
+  },
+  "top_pairs": [
+    {
+      "disorder_a": "ocd",
+      "disorder_b": "tourette_syndrome",
+      "n_shared": 97,
+      "r_obs": 0.9767909520130011,
+      "r_null_overlap": 0.9113216053540926,
+      "p_excess_fdr": 0.1590909090909091
+    },
+    {
+      "disorder_a": "autism",
+      "disorder_b": "schizophrenia",
+      "n_shared": 238,
+      "r_obs": 0.9514141208246584,
+      "r_null_overlap": 0.8736429998904606,
+      "p_excess_fdr": 0.2272727272727272
+    },
+    {
+      "disorder_a": "adhd",
+      "disorder_b": "autism",
+      "n_shared": 287,
+      "r_obs": 0.9330621879483768,
+      "r_null_overlap": 0.8957101603462888,
+      "p_excess_fdr": 0.574279379157428
+    },
+    {
+      "disorder_a": "bipolar_disorder",
+      "disorder_b": "schizophrenia",
+      "n_shared": 177,
+      "r_obs": 0.9283479727601012,
+      "r_null_overlap": 0.8432271351025175,
+      "p_excess_fdr": 0.3418181818181818
+    },
+    {
+      "disorder_a": "adhd",
+      "disorder_b": "tourette_syndrome",
+      "n_shared": 104,
+      "r_obs": 0.9272342225135792,
+      "r_null_overlap": 0.7204480110937356,
+      "p_excess_fdr": 0.0606060606060606
+    },
+    {
+      "disorder_a": "adhd",
+      "disorder_b": "ocd",
+      "n_shared": 105,
+      "r_obs": 0.9203600638472624,
+      "r_null_overlap": 0.7297508706256072,
+      "p_excess_fdr": 0.0909090909090909
+    },
+    {
+      "disorder_a": "autism",
+      "disorder_b": "bipolar_disorder",
+      "n_shared": 141,
+      "r_obs": 0.9064901602151858,
+      "r_null_overlap": 0.8269774645394539,
+      "p_excess_fdr": 0.3783783783783784
+    },
+    {
+      "disorder_a": "adhd",
+      "disorder_b": "schizophrenia",
+      "n_shared": 263,
+      "r_obs": 0.9040405208142044,
+      "r_null_overlap": 0.8905038240182923,
+      "p_excess_fdr": 0.8758741258741259
+    }
+  ],
+  "joint_overlap": {
+    "convergence_joint_overlap.csv": [
+      {
+        "sample": "group_all_regions",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 82,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8826480555828208,
+        "mean_psych_vs_neuro": 0.5233898328417331,
+        "delta_obs": 0.3592582227410876,
+        "null_mean": 0.3116408822905427,
+        "null_q05": 0.1732209543619331,
+        "null_q95": 0.4748307340569809,
+        "p_value": 0.2793441311737652,
+        "n_draws": 5000
+      },
+      {
+        "sample": "group_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 34,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8815119983205397,
+        "mean_psych_vs_neuro": 0.5734134853144105,
+        "delta_obs": 0.3080985130061292,
+        "null_mean": 0.3098459728813477,
+        "null_q05": 0.1626350882617475,
+        "null_q95": 0.4803673046299381,
+        "p_value": 0.4783043391321736,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_1_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 34,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8050330659465921,
+        "mean_psych_vs_neuro": 0.4434299994154261,
+        "delta_obs": 0.361603066531166,
+        "null_mean": 0.2749241075745728,
+        "null_q05": 0.097133239845523,
+        "null_q95": 0.5243132413859475,
+        "p_value": 0.2415516896620675,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_2_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 33,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.9267735552735872,
+        "mean_psych_vs_neuro": 0.6592251443182079,
+        "delta_obs": 0.2675484109553794,
+        "null_mean": 0.2620781495547193,
+        "null_q05": 0.1365252372435177,
+        "null_q95": 0.4085074565241833,
+        "p_value": 0.4511097780443911,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_3_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 33,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.9529979334755392,
+        "mean_psych_vs_neuro": 0.8016002221938578,
+        "delta_obs": 0.1513977112816812,
+        "null_mean": 0.2069598136644402,
+        "null_q05": 0.1012622742158807,
+        "null_q95": 0.3521434144505248,
+        "p_value": 0.7448510297940412,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_4_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 33,
+        "n_background_genes": 13448,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.844543894703,
+        "mean_psych_vs_neuro": 0.5046439675576836,
+        "delta_obs": 0.3398999271453163,
+        "null_mean": 0.3251557922708727,
+        "null_q05": 0.1286552621677985,
+        "null_q95": 0.5729257898753208,
+        "p_value": 0.4095180963807238,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_5_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 32,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8008659810715796,
+        "mean_psych_vs_neuro": 0.5311801796375718,
+        "delta_obs": 0.2696858014340078,
+        "null_mean": 0.342482183102896,
+        "null_q05": 0.1637326274935701,
+        "null_q95": 0.552267009000137,
+        "p_value": 0.7240551889622076,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_6_left_cortex",
+        "hemisphere_mirroring": "bidirectional",
+        "n_regions": 33,
+        "n_background_genes": 13449,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.960672864998212,
+        "mean_psych_vs_neuro": 0.8322673389986178,
+        "delta_obs": 0.1284055259995943,
+        "null_mean": 0.1490217715137669,
+        "null_q05": 0.0783799603450646,
+        "null_q95": 0.2491912155208875,
+        "p_value": 0.5992801439712058,
+        "n_draws": 5000
+      }
+    ],
+    "convergence_joint_overlap_unmirrored.csv": [
+      {
+        "sample": "group_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 34,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.890282145665539,
+        "mean_psych_vs_neuro": 0.4604644213359288,
+        "delta_obs": 0.4298177243296101,
+        "null_mean": 0.3178148012521788,
+        "null_q05": 0.1590786599825292,
+        "null_q95": 0.5067713860580768,
+        "p_value": 0.1421715656868626,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_1_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 32,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8943229217243743,
+        "mean_psych_vs_neuro": 0.4537646624799724,
+        "delta_obs": 0.4405582592444019,
+        "null_mean": 0.2656058260557651,
+        "null_q05": 0.1035545201645768,
+        "null_q95": 0.4874851572178278,
+        "p_value": 0.0919816036792641,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_2_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 32,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.9319063059490756,
+        "mean_psych_vs_neuro": 0.6329185618829275,
+        "delta_obs": 0.2989877440661481,
+        "null_mean": 0.2531669898607611,
+        "null_q05": 0.14947349866843,
+        "null_q95": 0.3745474402443626,
+        "p_value": 0.2375524895020996,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_3_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 33,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.9441252297254163,
+        "mean_psych_vs_neuro": 0.7755783836620124,
+        "delta_obs": 0.1685468460634041,
+        "null_mean": 0.2086284774571508,
+        "null_q05": 0.1026452263847118,
+        "null_q95": 0.3495950010546457,
+        "p_value": 0.6552689462107578,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_4_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 33,
+        "n_background_genes": 12981,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8394342589167367,
+        "mean_psych_vs_neuro": 0.4294729682639442,
+        "delta_obs": 0.4099612906527924,
+        "null_mean": 0.3282859540120791,
+        "null_q05": 0.1264579395569224,
+        "null_q95": 0.5839911911504075,
+        "p_value": 0.2615476904619076,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_5_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 32,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.8340213697382236,
+        "mean_psych_vs_neuro": 0.5544802325420496,
+        "delta_obs": 0.279541137196174,
+        "null_mean": 0.3317925994482681,
+        "null_q05": 0.1572658641225734,
+        "null_q95": 0.5351848767510601,
+        "p_value": 0.6584683063387322,
+        "n_draws": 5000
+      },
+      {
+        "sample": "donor_6_left_cortex",
+        "hemisphere_mirroring": "none",
+        "n_regions": 33,
+        "n_background_genes": 12982,
+        "n_psychiatric": 7,
+        "n_neurodegenerative": 4,
+        "mean_within_psychiatric": 0.9531393989443756,
+        "mean_psych_vs_neuro": 0.8066607421729938,
+        "delta_obs": 0.1464786567713817,
+        "null_mean": 0.1491427899885995,
+        "null_q05": 0.0771719448845313,
+        "null_q95": 0.2499601670766907,
+        "p_value": 0.4569086182763447,
+        "n_draws": 5000
+      }
+    ]
+  },
+  "robustness": {
+    "threshold_median_r": 0.9157111450108958,
+    "donor_icc_median": 0.12254573292979415,
+    "donor_icc_range": [
+      -0.0252347426815295,
+      0.4438027025132054
+    ],
+    "donor_mean_r_median": 0.14389797614312574
+  },
+  "celltypes": {
+    "median_r2": 0.5908590619078278,
+    "range_r2": [
+      0.16163637361271332,
+      0.7790273726766592
+    ],
+    "top_cell_type_counts": {
+      "Microglia": 55,
+      "Excitatory_Neuron": 23,
+      "Inhibitory_Neuron": 22,
+      "OPC": 9,
+      "Oligodendrocyte": 7,
+      "Astrocyte": 4
+    }
+  },
+  "individual": {
+    "n_patients": 10,
+    "n_controls": 10,
+    "auc_r_epilepsy": 0.72,
+    "auc_llr_epilepsy": 0.55,
+    "patients_top1_epilepsy": 1,
+    "patients_median_rank_epilepsy": 2.0,
+    "controls_median_rank_epilepsy": 4.0
+  },
+  "sha256": {
+    "enrichment_results.parquet": "b653b252d75264ddbc728b398825b90a8074106b3289240f8a06f36c07e86785",
+    "damage_comparison_results.parquet": "240b825d51fde565ae62de6b5864987ac15445663e14a535a268a5af10fd8d65",
+    "damage_spin_histograms.csv": "54464373bfdecc9e53c2a7edcec9310eefb04da8d1cda54489dc63f9d8bc092c",
+    "celltype_regression_results.parquet": "6351c5d1d7e0db0de40d51d9c47f90b06bb60fc9362a23486d879d9210e023ff",
+    "crossdisorder_similarity.parquet": "aae456d8fc99078cdf38b82689da048103e5d293736534b8b7dede2cce3c7985",
+    "crossdisorder_matrix.parquet": "304797ab73c6811a50f7107bc39eebee5b9eae0c060452a9f74a1ee37d89e989",
+    "robustness_threshold_results.parquet": "b20f4d4fb902616378716dff75e7d1ca33105fb013d006d3d564d147359affa5",
+    "robustness_donor_results.csv": "0a8cc41f25c05dc31c70d76827bf57cd98d59b187b42c35fcd48a875e1c13789",
+    "convergence_pairs.csv": "0eb37f2f371a3f2cd8f1fff4456429dc2e929d908b55b83b08def095498ee6b5",
+    "convergence_joint_overlap.csv": "ea620bbe55a68ee176b2c4c668e6dc0a311217c1871f83de89741dc860549be1",
+    "convergence_joint_overlap_unmirrored.csv": "908ba72c98146ddee2d02c68e38fa4fa643b78fac9137e5c9eae95e23edf0812",
+    "individual_validation_enigma_example.csv": "0f66ecb70ce945f20676165136461b12c62c272cd0ad967748fb3d8bec96f5bf"
+  },
+  "run_id": "f027f684c02d"
+}

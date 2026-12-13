@@ -15,8 +15,10 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 
-from vulnmap.app_service import run_user_gene_enrichment, harmonize_user_genes, get_expression_matrix
+from vulnmap.app_service import get_expression_matrix, harmonize_user_genes, load_app_datasets, run_user_gene_enrichment
 from vulnmap.brain3d import create_3d_brain_plot
+from vulnmap.nulls import NULL_LABELS
+from vulnmap.utils import load_cached_json
 
 st.set_page_config(page_title="Custom Gene Analysis | VulnMap", page_icon="⚡", layout="wide")
 
@@ -25,6 +27,34 @@ st.markdown(
     "Input your candidate risk genes to map their spatial brain vulnerability topography on-the-fly "
     "using AHBA microarray expression and permutation null models."
 )
+
+try:
+    expr_df = get_expression_matrix()
+except (FileNotFoundError, ValueError):
+    st.info("Explore a precomputed gene list from the release. For live custom gene lists, build the AHBA cache with `make expression`.")
+    data = load_app_datasets()
+    released = data["enrichment"]
+    if released.empty:
+        st.stop()
+    examples = released[
+        (released["geneset_def"] == "catalog_5e8") & (released["null_model"] == "spatial_coexpr")
+    ]
+    if examples.empty:
+        st.stop()
+    options = sorted(examples["disorder"].unique(), key=lambda name: (name != "schizophrenia", name))
+    disorder = st.selectbox("Released gene list", options, format_func=lambda name: name.replace("_", " ").title())
+    result = examples[examples["disorder"] == disorder].sort_values("z", ascending=False)
+    harmonized = load_cached_json(project_root / "data" / "interim", "harmonized_genesets") or {}
+    with st.expander("View gene symbols"):
+        st.write(", ".join(harmonized.get(f"{disorder}__catalog_5e8", [])) or "Gene symbols unavailable.")
+    release_id = data["release"].get("run_id", "Unversioned")
+    fdr_scope = "Across regions within this disorder, gene set and null"
+    st.caption(f"Release {release_id} · {NULL_LABELS['spatial_coexpr']} · {int(result['n_perm'].iat[0]):,} permutations · BH-FDR {fdr_scope.lower()}")
+    st.plotly_chart(create_3d_brain_plot(result.set_index("region")["z"], render_mode="glass_centroids"), width="stretch")
+    st.dataframe(result[["region", "z", "p_fdr", "significant_fdr"]], width="stretch")
+    export = result.assign(release_id=release_id, null_label=NULL_LABELS["spatial_coexpr"], fdr_scope=fdr_scope)
+    st.download_button("Download example", export.to_csv(index=False), "vulnmap_gene_list_example.csv", "text/csv")
+    st.stop()
 
 # Preset Gene Sets
 PRESETS = {
@@ -65,7 +95,6 @@ gene_input = st.text_area(
 raw_tokens = [t.strip().upper() for t in gene_input.replace("\n", ",").split(",") if t.strip()]
 
 # Harmonization Preview
-expr_df = get_expression_matrix()
 harm_info = harmonize_user_genes(raw_tokens, list(expr_df.columns))
 
 h_col1, h_col2, h_col3 = st.columns(3)
@@ -94,6 +123,7 @@ if st.button("🚀 Run Brain Vulnerability Analysis", type="primary", use_contai
                     fdr_alpha=fdr_alpha,
                     expression_df=expr_df,
                 )
+                res.update(seed=int(seed), fdr_alpha=fdr_alpha)
                 st.session_state["custom_res"] = res
                 st.success("Analysis complete!")
             except Exception as e:
@@ -103,6 +133,7 @@ if st.button("🚀 Run Brain Vulnerability Analysis", type="primary", use_contai
 if "custom_res" in st.session_state:
     res = st.session_state["custom_res"]
     res_df = res["results_df"].copy()
+    fdr_scope = "Across regions for this custom gene set and null"
     res_df["region_clean"] = (
         res_df["region"]
         .astype(str)
@@ -114,6 +145,7 @@ if "custom_res" in st.session_state:
 
     st.markdown("---")
     st.subheader("2. Regional Brain Vulnerability Results")
+    st.caption(f"Live analysis · {NULL_LABELS.get(res['null_model'], res['null_model'])} · {res['n_perm']:,} permutations · BH-FDR {fdr_scope.lower()}")
 
     # Metrics
     c1, c2, c3, c4 = st.columns(4)
@@ -226,7 +258,11 @@ if "custom_res" in st.session_state:
         )
         st.dataframe(out_table, use_container_width=True, height=350)
 
-        csv_out = out_table.to_csv(index=False).encode("utf-8")
+        csv_out = res_df.assign(
+            analysis="live", null_model=res["null_model"], n_perm=res["n_perm"],
+            seed=res.get("seed"), fdr_alpha=res.get("fdr_alpha"), fdr_scope=fdr_scope,
+            genes=",".join(res["harmonization"]["valid_genes"]),
+        ).to_csv(index=False).encode("utf-8")
         st.download_button(
             label="📥 Download Custom Vulnerability Scores CSV",
             data=csv_out,

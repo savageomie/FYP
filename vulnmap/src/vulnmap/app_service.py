@@ -19,7 +19,7 @@ from vulnmap.enrichment import (
     empirical_pvalue,
     bh_fdr,
 )
-from vulnmap.nulls import NaiveNull, MatchedNull, SpatialNull, NullModelBase, create_null_model
+from vulnmap.nulls import NaiveNull, MatchedNull, SpatialNull, NullModelBase, create_null_model, distinct_null_results
 from vulnmap.damage import (
     DK_ALL_REGIONS,
     DK_CORTICAL_REGIONS,
@@ -108,13 +108,14 @@ def load_app_datasets() -> Dict[str, Any]:
     return {
         "params": params,
         "disorders": disorders.get("disorders", {}),
-        "enrichment": enrichment_df,
-        "damage": damage_df,
-        "celltypes": celltypes_df,
+        "enrichment": distinct_null_results(enrichment_df),
+        "damage": distinct_null_results(damage_df),
+        "celltypes": distinct_null_results(celltypes_df),
         "crossdisorder_sim": sim_df,
         "crossdisorder_mat": mat_df,
-        "robustness": robustness_df,
+        "robustness": distinct_null_results(robustness_df),
         "manifest": manifest,
+        "release": load_cached_json(proc_dir, "release_manifest") or {},
     }
 
 
@@ -130,7 +131,7 @@ def get_available_null_models(enrichment_df: pd.DataFrame) -> List[str]:
     order = ["spatial_coexpr", "matched", "naive", "spatial_surrogate"]
     if enrichment_df.empty or "null_model" not in enrichment_df.columns:
         return order
-    found = list(enrichment_df["null_model"].unique())
+    found = list(distinct_null_results(enrichment_df)["null_model"].unique())
     ordered = [m for m in order if m in found]
     for m in found:
         if m not in ordered:
@@ -140,16 +141,14 @@ def get_available_null_models(enrichment_df: pd.DataFrame) -> List[str]:
 
 def get_expression_matrix() -> pd.DataFrame:
     """
-    Retrieve cached AHBA group expression matrix (regions x genes),
-    or generate fallback benchmark matrix if not cached.
+    Retrieve the cached AHBA group expression matrix in anatomical atlas order.
     """
     cache_dir = get_project_root() / "data" / "interim"
     expr_df = load_cached_dataframe(cache_dir, "expression_desikan_killiany")
     if expr_df is not None:
-        if len(expr_df) >= len(DK_ALL_REGIONS):
-            expr_df = expr_df.iloc[:len(DK_ALL_REGIONS)].copy()
-            expr_df.index = DK_ALL_REGIONS
-        return expr_df
+        if expr_df.index.is_unique and set(DK_ALL_REGIONS).issubset(expr_df.index):
+            return expr_df.loc[DK_ALL_REGIONS]
+        raise ValueError("The AHBA expression cache lacks valid Desikan–Killiany region labels. Rebuild it with `make expression`.")
 
     # No synthetic fallback: results computed on random data are meaningless.
     raise FileNotFoundError(

@@ -590,6 +590,21 @@ def dk_distance_matrix(regions: Sequence[str]) -> Optional[np.ndarray]:
     return np.sqrt(((xyz[:, None, :] - xyz[None, :, :]) ** 2).sum(-1))
 
 
+NULL_LABELS = {
+    "naive": "Size-matched (naïve)",
+    "matched": "Gene-property matched",
+    "spatial_coexpr": "Moran’s I matched",
+    "spatial_surrogate": "Moran’s I matched",
+}
+
+
+def distinct_null_results(df: pd.DataFrame) -> pd.DataFrame:
+    """Read a legacy result table with one row family per implemented null."""
+    if "null_model" in df.columns and "spatial_coexpr" in df["null_model"].values:
+        return df.loc[df["null_model"] != "spatial_surrogate"]
+    return df
+
+
 def create_null_model(
     name: str,
     expression_df: pd.DataFrame,

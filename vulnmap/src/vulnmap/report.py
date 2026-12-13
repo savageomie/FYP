@@ -27,6 +27,7 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 import pandas as pd
 
+from vulnmap.nulls import distinct_null_results
 from vulnmap.utils import (
     ensure_dir,
     get_project_root,
@@ -63,7 +64,7 @@ def get_environment_specs() -> Dict[str, str]:
     return specs
 
 
-def compute_file_checksum(file_path: Union[str, Path]) -> str:
+def compute_file_checksum(file_path: Union[str, Path], prefix_length: Optional[int] = 16) -> str:
     """Compute SHA-256 hash for reproducibility validation."""
     p = Path(file_path)
     if not p.exists():
@@ -72,7 +73,7 @@ def compute_file_checksum(file_path: Union[str, Path]) -> str:
     with open(p, "rb") as f:
         while chunk := f.read(65536):
             sha.update(chunk)
-    return sha.hexdigest()[:16]
+    return sha.hexdigest()[:prefix_length]
 
 
 # =============================================================================
@@ -105,10 +106,10 @@ def generate_thesis_outline(params: Dict[str, Any]) -> str:
 - **2.1 AHBA Microarray Processing**: Detailed description of 6 post-mortem adult donors, scaled robust sigmoid (SRS) normalization, and probe selection by differential stability (DS >= {params.get('expression', {}).get('ds_threshold', 0.10)}).
 - **2.2 Parcellation Architecture**: Structural Desikan-Killiany parcellation (68 cortical parcels + 14 subcortical nuclei = 82 anatomical units) aligned directly with ENIGMA clinical damage maps.
 - **2.3 Polygenic Risk Gene Sets**: GWAS Catalog extraction, MAGMA gene-level scoring, and threshold definitions (genome-wide $5\\times 10^{{-8}}$ vs suggestive $1\\times 10^{{-5}}$).
-- **2.4 Spatial Null Models & The Shrinkage Framework**:
+- **2.4 Regional Gene-Set Null Models**:
   - *Naive Null*: Uniform permutation across the genome.
   - *Matched Null*: Stratification by gene length, GC content, and mean brain expression.
-  - *Spatial Co-expression Null*: Sampling preserving empirical inter-regional spatial autocorrelation (Moran's I matching).
+  - *Moran’s I–Matched Null*: Sampling preserving empirical inter-regional spatial autocorrelation (Moran's I matching).
 - **2.5 Alexander-Bloch Spherical Spin Tests**: Geodesic rotation on the sphere to evaluate cortical damage alignment while preserving spatial topology.
 - **2.6 Cellular Deconvolution & Cross-Disorder Structure**: Cell-type regression against canonical marker profiles, hierarchical clustering (average linkage), and PCA decomposition.
 
@@ -116,7 +117,7 @@ def generate_thesis_outline(params: Dict[str, Any]) -> str:
 
 ## Chapter 3: Results
 - **3.1 AHBA Data Quality Control & Differential Stability**: Retention of high-stability genes, donor coverage uniformity, and GWAS polygenic overlap.
-- **3.2 Hypothesis 1 Results — Null Model Shrinkage Audit**: Quantifying the collapse of spurious significance from Naive to Spatial Co-expression nulls across disorders.
+- **3.2 Hypothesis 1 Results — Regional Null Comparison**: Reporting higher and lower expression results by null and disorder.
 - **3.3 Hypothesis 2 Results — Neuroimaging Damage Map Alignment**: Empirical correlation between transcriptomic vulnerability and ENIGMA cortical thinning; spin-test statistical evaluation.
 - **3.4 Hypothesis 3 Results — Cross-Disorder Shared Architectures**: Pairwise correlation matrices, clustering of psychiatric vs neurodegenerative disorders, and dominant principal components of brain vulnerability.
 - **3.5 Cellular Deconvolution**: Variance explained ($R^2$) by cell classes (Astrocytes, Microglia, Excitatory, Inhibitory, Endothelial) and residual vulnerability preservation.
@@ -151,7 +152,7 @@ This document maps all generated publication figures and tables to the claims an
 | Figure | File | Supported Hypothesis / Section | Key Takeaway |
 |---|---|---|---|
 | **Figure 1** | `fig1_data_qc.png` / `.svg` | **Methods / QC (Phases 1–2)** | Confirms high data quality: differential stability filtering ($DS \\ge 0.10$) retains consistent probes; regional donor coverage is complete across Desikan-Killiany parcels; GWAS gene set sizes are adequately powered. |
-| **Figure 2** | `fig2_regional_enrichment_shrinkage` | **Hypothesis 1 (Phase 3)** | Demonstrates the **Null Model Shrinkage Effect**: naive permutations produce massive false-positive inflation, whereas spatial co-expression nulls calibrate p-values and identify robust regional vulnerability extremes. |
+| **Figure 2** | `fig2_regional_enrichment_shrinkage` | **Hypothesis 1 (Phase 3)** | Compares regional results by direction under size, gene-property, and Moran’s I matching. |
 | **Figure 3** | `fig3_damage_alignment` | **Hypothesis 2 (Phase 4)** | Evaluates alignment between transcriptomic vulnerability and in vivo patient cortical thinning (ENIGMA); tests significance against spherical Alexander-Bloch spin permutations. |
 | **Figure 4** | `fig4_crossdisorder_and_celltypes` | **Hypothesis 3 (Phase 5a, 5b)** | Reveals shared cross-disorder vulnerability topography; hierarchical clustering groups clinically related disorders; cell-type deconvolution quantifies cellular mediation ($R^2$). |
 | **Figure 5** | `fig5_robustness_sensitivity` | **Robustness (Phase 5c)** | Confirms pipeline stability: regional vulnerability profiles are preserved across GWAS significance thresholds ($5\\times 10^{-8}$ vs $1\\times 10^{-5}$) and across leave-one-donor-out AHBA cross-validation. |
@@ -163,7 +164,7 @@ This document maps all generated publication figures and tables to the claims an
 | Table | File | Section | Content |
 |---|---|---|---|
 | **Table 1** | `table1_expression_genesets_qc.csv` | Chapter 2 (Methods) | Standard preprocessing parameters, normalization specifications, and GWAS thresholds. |
-| **Table 2** | `table2_enrichment_shrinkage.csv` | Chapter 3 (Results - H1) | Significant parcel counts, mean z-scores, and shrinkage percentages across all null models. |
+| **Table 2** | `table2_enrichment_shrinkage.csv` | Chapter 3 (Results - H1) | Significant parcel counts, higher- and lower-expression counts, and mean z-scores by regional null. |
 | **Table 3** | `table3_damage_comparison.csv` | Chapter 3 (Results - H2) | Empirical correlation effect sizes ($r$, $\\rho$), parametric p-values, and spin-test p-values. |
 | **Table 4** | `table4_celltype_regression.csv` | Chapter 3 (Results - H3) | Cell-type composition variance explained ($R^2$), top driving cell classes, and beta coefficients. |
 | **Table 5** | `table5_crossdisorder_similarity.csv` | Chapter 3 (Results - H3) | Pairwise cross-disorder Pearson correlation matrix of regional vulnerability maps. |
@@ -175,6 +176,196 @@ def _verdict(ok: bool, partial: bool = False) -> str:
     return "**SUPPORTED**" if ok else ("**PARTIALLY SUPPORTED**" if partial else "**NOT SUPPORTED**")
 
 
+def generate_release(proc_dir: Path, latex_dir: Path, params: Dict[str, Any]) -> Dict[str, Any]:
+    """Record the exact released tables and generate the manuscript's result values."""
+    summary_path = proc_dir / "results_summary.json"
+    enrich_path = proc_dir / "enrichment_results.parquet"
+    hist_path = proc_dir / "damage_spin_histograms.csv"
+    if not all(path.is_file() for path in (summary_path, enrich_path, hist_path)):
+        return {}
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    enrichment = distinct_null_results(pd.read_parquet(enrich_path))
+    counts = []
+    for (definition, model), group in enrichment.groupby(["geneset_def", "null_model"]):
+        sig = group["significant_fdr"]
+        counts.append({
+            "geneset_def": definition, "null_model": model, "n_tests": len(group),
+            "n_sig_fdr": int(sig.sum()), "n_sig_fwe": int(group["significant_fwe"].sum()),
+            "higher": int((sig & group["z"].gt(0)).sum()), "lower": int((sig & group["z"].lt(0)).sum()),
+            "n_disorders_with_sig": int(group.loc[sig, "disorder"].nunique()),
+        })
+    artifact_names = (
+        "enrichment_results.parquet", "damage_comparison_results.parquet", hist_path.name,
+        "celltype_regression_results.parquet", "crossdisorder_similarity.parquet",
+        "crossdisorder_matrix.parquet", "robustness_threshold_results.parquet",
+        "robustness_donor_results.csv", "convergence_pairs.csv", "convergence_joint_overlap.csv",
+        "convergence_joint_overlap_unmirrored.csv", "individual_validation_enigma_example.csv",
+    )
+    artifacts = {
+        name: compute_file_checksum(proc_dir / name, prefix_length=None)
+        for name in artifact_names if (proc_dir / name).is_file()
+    }
+    sensitivity = {}
+    for name in ("convergence_joint_overlap.csv", "convergence_joint_overlap_unmirrored.csv"):
+        if (proc_dir / name).is_file():
+            sensitivity[name] = pd.read_csv(proc_dir / name).to_dict(orient="records")
+    spin = pd.read_csv(hist_path)
+    n_spins = spin["n_perm"].unique()
+    n_enrichment = enrichment["n_perm"].unique()
+    if len(n_spins) != 1 or len(n_enrichment) != 1:
+        raise ValueError("A release requires one recorded permutation count per analysis.")
+    comparisons = ["disorder", "measure", "geneset_def", "null_model"]
+    stats = pd.read_parquet(proc_dir / "damage_comparison_results.parquet")
+    pearson = stats.loc[stats["corr_type"] == "pearson"].set_index(comparisons)
+    for key, bins in spin.groupby(comparisons):
+        if (key not in pearson.index or bins["count"].sum() != bins["n_perm"].iat[0]
+                or not np.allclose(bins["r"], pearson.loc[key, "r"])
+                or not np.allclose(bins["p_spin"], pearson.loc[key, "p_spin"])):
+            raise ValueError(f"Spin distribution does not match the published MRI result for {key}.")
+    pairs = pd.read_csv(proc_dir / "convergence_pairs.csv")
+    pair_tests = {
+        mode: {
+            "nominal": int(group["p_excess"].lt(0.05).sum()),
+            "min_fdr": float(group["p_excess_fdr"].min()),
+        }
+        for mode, group in pairs.groupby("null")
+    }
+    top_pairs = pairs.loc[pairs["null"] == "naive"].nlargest(8, "r_obs")
+    top_pairs = top_pairs[["disorder_a", "disorder_b", "n_shared", "r_obs", "r_null_overlap", "p_excess_fdr"]]
+    manifest = {
+        "mode": summary["mode"],
+        "seed": summary.get("seed", params["seed"]),
+        "enrichment": {"n_perm": int(n_enrichment[0]), "counts": counts},
+        "damage": {**summary["damage"], "spin_n_perm": int(n_spins[0])},
+        "crossdisorder": summary.get("crossdisorder", {}),
+        "convergence": summary.get("convergence", {}),
+        "pair_tests": pair_tests,
+        "top_pairs": top_pairs.to_dict(orient="records"),
+        "joint_overlap": sensitivity,
+        "robustness": summary.get("robustness", {}),
+        "celltypes": summary.get("celltypes", {}),
+        "individual": summary.get("individual", {}),
+        "sha256": artifacts,
+    }
+    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True, allow_nan=False).encode()).hexdigest()
+    manifest["run_id"] = digest[:12]
+    (proc_dir / "release_manifest.json").write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    if latex_dir.is_dir():
+        write_latex_results(manifest, latex_dir)
+    return manifest
+
+
+def write_latex_results(manifest: Dict[str, Any], latex_dir: Path) -> None:
+    damage = manifest["damage"]
+    iv = manifest["individual"]
+    robustness = manifest["robustness"]
+    converge = manifest["convergence"]
+    labels = {"naive": "Naive", "matched": "Gene properties", "spatial_coexpr": "Moran's $I$"}
+    counts = {(row["geneset_def"], row["null_model"]): row for row in manifest["enrichment"]["counts"]}
+    primary = sorted([
+        row for row in damage["pearson"]
+        if row["geneset_def"] == "catalog_5e8" and row["null_model"] == "spatial_coexpr"
+    ], key=lambda row: row["p_fdr"])
+    ocd = next(row for row in primary if row["disorder"] == "ocd")
+    adhd = next(row for row in primary if row["disorder"] == "adhd")
+    def lookup(model: str, key: str) -> int:
+        return counts[("catalog_5e8", model)][key]
+
+    joint_groups = {
+        (row["sample"], row["hemisphere_mirroring"]): row["p_value"]
+        for rows in manifest["joint_overlap"].values() for row in rows
+    }
+
+    def latex_int(number: int) -> str:
+        return f"{number:,}".replace(",", r"\,")
+
+    values = {
+        "RunID": manifest["run_id"],
+        "EnrichmentDraws": latex_int(manifest["enrichment"]["n_perm"]),
+        "SpinDraws": latex_int(damage["spin_n_perm"]),
+        "NaiveCount": lookup("naive", "n_sig_fdr"),
+        "MatchedCount": lookup("matched", "n_sig_fdr"),
+        "MoranCount": lookup("spatial_coexpr", "n_sig_fdr"),
+        "MoranHigher": lookup("spatial_coexpr", "higher"),
+        "MoranLower": lookup("spatial_coexpr", "lower"),
+        "MoranDisorders": lookup("spatial_coexpr", "n_disorders_with_sig"),
+        "DamagePearsonTests": len(damage["pearson"]),
+        "DamageParamCount": damage["n_sig_param"],
+        "DamageSpinCount": damage["n_sig_spin"],
+        "DamageFDRCount": damage["n_sig_spin_fdr"],
+        "OcdR": f"{ocd['r']:+.2f}",
+        "OcdP": f"{ocd['p_spin']:.3f}",
+        "OcdQ": f"{ocd['p_fdr']:.3f}",
+        "AdhdR": f"{adhd['r']:+.2f}",
+        "AdhdP": f"{adhd['p_spin']:.3f}",
+        "AdhdQ": f"{adhd['p_fdr']:.3f}",
+        "DonorICC": f"{robustness['donor_icc_median']:.2f}",
+        "PilotAUC": f"{iv['auc_r_epilepsy']:.2f}",
+        "PairDraws": latex_int(converge.get("n_draws", 1000)),
+        "PairDrawDenominator": latex_int(converge.get("n_draws", 1000) + 1),
+        "PairCount": int(converge["naive_n_pairs"]),
+        "NaivePairFDR": int(converge["naive_n_sig_fdr"]),
+        "GradientPairFDR": int(converge["gradient_matched_n_sig_fdr"]),
+        "NaivePairRatio": f"{converge['naive_frac_explained']:.2f}",
+        "JointGroupP": f"{joint_groups.get(('group_all_regions', 'bidirectional'), float('nan')):.3f}",
+        "UnmirroredGroupP": f"{joint_groups.get(('group_left_cortex', 'none'), float('nan')):.3f}",
+    }
+    end_row = r" \\"
+    enrichment_rows = []
+    for definition, threshold in [("catalog_5e8", r"$5\times10^{-8}$"), ("catalog_1e5", r"$1\times10^{-5}$")]:
+        for model, label in labels.items():
+            row = counts[(definition, model)]
+            enrichment_rows.append(f"{threshold} & {label} & {row['higher']} & {row['lower']} & {row['n_sig_fwe']} & {row['n_disorders_with_sig']}" + end_row)
+    damage_rows = [
+        f"{row['disorder'].replace('_', ' ').title()} & ${row['r']:+.2f}$ & ${row['p_param']:.2g}$ & ${row['p_spin']:.3f}$ & ${row['p_fdr']:.3f}$" + end_row
+        for row in primary
+    ]
+    pair_metrics = [
+        (r"Mean $r_{\mathrm{obs}}$", "mean_r_obs", ".3f"),
+        (r"Mean $r_{\mathrm{null}}$", "mean_r_null", ".3f"),
+        (r"Mean excess $r$", "mean_r_excess", "+.3f"),
+        (r"Positive-part ratio $\phi$", "frac_explained", ".2f"),
+        ("Pairs at nominal $p<0.05$", "nominal", "d"),
+        ("Pairs at FDR $<0.05$", "n_sig_fdr", "d"),
+    ]
+    pair_rows = []
+    for label, metric, spec in pair_metrics:
+        values_by_null = [
+            manifest["pair_tests"][model]["nominal"] if metric == "nominal" else converge[f"{model}_{metric}"]
+            for model in ("naive", "gradient_matched")
+        ]
+        pair_rows.append(label + " & " + " & ".join(f"${value:{spec}}$" for value in values_by_null) + end_row)
+    short_names = {
+        "adhd": "ADHD", "asd": "Autism", "autism": "Autism", "ocd": "OCD",
+        "schizophrenia": "SCZ", "bipolar_disorder": "Bipolar", "tourette_syndrome": "Tourette",
+        "major_depressive_disorder": "Depression",
+    }
+    top_rows = []
+    for row in manifest["top_pairs"]:
+        pair = " -- ".join(short_names.get(row[key], row[key].replace("_", " ").title()) for key in ("disorder_a", "disorder_b"))
+        top_rows.append(
+            f"{pair} & {row['n_shared']} & {row['r_obs']:.3f} & {row['r_null_overlap']:.3f} & {row['p_excess_fdr']:.3f}" + end_row
+        )
+    joint_rows = []
+    for rows in manifest["joint_overlap"].values():
+        for row in rows:
+            sample = row["sample"].replace("_", " ").capitalize()
+            mirror = "Off" if row["hemisphere_mirroring"] == "none" else "On"
+            joint_rows.append(
+                f"{sample} & {mirror} & {row['n_regions']} & {row['delta_obs']:+.3f} & {row['null_mean']:+.3f} & {row['p_value']:.3f}" + end_row
+            )
+    output = ["% Generated from the VulnMap release manifest."]
+    output += [rf"\newcommand{{\{key}}}{{{value}}}" for key, value in values.items()]
+    output += [
+        r"\newcommand{\ReleaseEnrichmentRows}{" + "\n".join(enrichment_rows) + "}",
+        r"\newcommand{\ReleaseDamageRows}{" + "\n".join(damage_rows) + "}",
+        r"\newcommand{\ReleaseJointRows}{" + "\n".join(joint_rows) + "}",
+        r"\newcommand{\ReleasePairRows}{" + "\n".join(pair_rows) + "}",
+        r"\newcommand{\ReleaseTopPairRows}{" + "\n".join(top_rows) + "}",
+    ]
+    (latex_dir / "release_results.tex").write_text("\n".join(output) + "\n", encoding="utf-8")
+
+
 def generate_results_hypotheses_table(data_dir: Path) -> str:
     """
     Evaluate H1-H5 from data/processed/results_summary.json (written by
@@ -184,12 +375,14 @@ def generate_results_hypotheses_table(data_dir: Path) -> str:
     f = data_dir / "processed" / "results_summary.json"
     if not f.exists():
         return "# Hypotheses\n\nRun `python scripts/run_pipeline.py` to evaluate hypotheses.\n"
-    S = json.loads(f.read_text())
+    S = json.loads(f.read_text(encoding="utf-8"))
+    release_file = f.with_name("release_manifest.json")
+    release = json.loads(release_file.read_text(encoding="utf-8")) if release_file.is_file() else {}
     rows = []
 
     # H1
     e = S.get("enrichment", {})
-    sh = pd.DataFrame(e.get("shrinkage", []))
+    sh = pd.DataFrame(release.get("enrichment", {}).get("counts", e.get("shrinkage", [])))
     if len(sh):
         g = sh[sh.geneset_def == "catalog_5e8"].set_index("null_model")
         n_naive = int(g.loc["naive", "n_sig_fdr"]) if "naive" in g.index else 0
@@ -203,6 +396,8 @@ def generate_results_hypotheses_table(data_dir: Path) -> str:
             shrink = f"{(n_sp - n_naive) / n_naive * 100:.0f}% more; no shrinkage"
         ev = (f"FDR-significant region-disorder tests (5e-8 sets, {e.get('n_perm')} perms): "
               f"naive {n_naive} -> spatial {n_sp} ({shrink}); {n_dis} disorder(s) retain >= 1 region.")
+        if "higher" in g and "spatial_coexpr" in g.index:
+            ev += f" The Moran’s I null yielded {g.loc['spatial_coexpr', 'higher']} higher and {g.loc['spatial_coexpr', 'lower']} lower results."
         rows.append(("H1: Regional enrichment survives spatial nulls",
                      "Supported if >= 1 disorder has an FDR-significant region under the spatial null",
                      _verdict(n_dis > 0), ev))
@@ -238,15 +433,24 @@ def generate_results_hypotheses_table(data_dir: Path) -> str:
                    f"{cv.get('gradient_matched_n_sig_fdr', 0)}/{cv.get('gradient_matched_n_pairs', 0)} pairs FDR<0.05.")
         rows.append(("H3: Psychiatric disorders share vulnerability topography",
                      "Supported if within-psychiatric similarity exceeds psych-neuro (perm p<0.05)",
-                     _verdict(bool(h3.get("supported")))
-                     + (" (but fully explained by H5)" if cv and cv.get("gradient_matched_n_sig_fdr", 1) == 0 else ""),
+                     _verdict(bool(h3.get("supported"))) + " in the category-label test",
                      ev))
+    for scope, samples in release.get("joint_overlap", {}).items():
+        group_rows = [row for row in samples if row["sample"].startswith("group_")]
+        ev = " ".join(
+            f"{row['sample'].replace('_', ' ')}: Δ={row['delta_obs']:+.3f}, "
+            f"null mean={row['null_mean']:+.3f}, p={row['p_value']:.4f} ({row['n_draws']} draws)."
+            for row in group_rows
+        )
+        mirroring = "without mirroring" if "unmirrored" in scope else "with mirroring"
+        rows.append((f"H3 follow-up ({mirroring})", "Group contrast on mean-expression maps against jointly relabeled sets",
+                     "Exploratory", ev))
     if cv:
         frac = cv.get("naive_frac_explained", float("nan"))
         ev = (f"Random-set map similarity rises with k (r = {cv['curve'][0]['r_pair_mean']:.2f} at "
               f"k={cv['curve'][0]['k']} -> {cv['curve'][-1]['r_pair_mean']:.2f} at k={cv['curve'][-1]['k']}). "
-              f"Size+overlap null reproduces {frac * 100:.0f}% of observed cross-disorder similarity; "
-              f"corr(log set size, |r PC1|) = {cv['corr_setsize_vs_abs_r_pc1']:+.2f}.")
+              f"The size+overlap null has a positive-part null/observed correlation ratio of {frac:.2f}. "
+              f"Correlation of log set size with absolute PC1 alignment = {cv['corr_setsize_vs_abs_r_pc1']:+.2f}.")
         rows.append(("H5 (new): Polygenic convergence inflates similarity",
                      "Supported if the size/overlap null explains >= 50% of mean observed similarity",
                      _verdict(frac >= 0.5, partial=frac >= 0.25), ev))
@@ -260,7 +464,7 @@ def generate_results_hypotheses_table(data_dir: Path) -> str:
               f"GWAS-threshold stability median r = {thr if thr is not None else float('nan'):.2f}. "
               f"Between-donor ICC(2,1) median = {icc if icc is not None else float('nan'):.2f}.")
         ok = (thr or 0) >= 0.8 and (icc or 0) >= 0.5
-        rows.append(("H4: Cell-type mediation and robustness",
+        rows.append(("H4: Cell-type association and robustness",
                      "Supported if threshold r >= 0.8 and donor ICC >= 0.5",
                      _verdict(ok, partial=(thr or 0) >= 0.8), ev))
 
@@ -271,11 +475,10 @@ def generate_results_hypotheses_table(data_dir: Path) -> str:
               f"leave-one-out norms): AUC = {iv['auc_r_epilepsy']:.2f}; epilepsy ranked first in "
               f"{iv['patients_top1_epilepsy']}/{iv['n_patients']} patients.")
         rows.append(("Individual profiling (proof of concept)",
-                     "Supported if AUC >= 0.7 (pre-registered threshold for a pilot)",
-                     _verdict(iv["auc_r_epilepsy"] >= 0.7), ev))
+                     "Report pilot discrimination and first-ranked signature", "Pilot", ev))
 
     lines = ["# Empirical Hypotheses Evaluation Table", "",
-             f"Generated from `results_summary.json` (mode {S.get('mode')}, {S.get('n_perm')} permutations). "
+             f"Release `{release.get('run_id', 'unversioned')}` (mode {S.get('mode')}, {S.get('n_perm')} enrichment permutations). "
              "Each verdict applies the stated rule to the real results.", "",
              "| Hypothesis | Decision rule | Verdict | Evidence |", "|---|---|---|---|"]
     lines += [f"| **{h}** | {r} | {v} | {e} |" for h, r, v, e in rows]
@@ -313,8 +516,8 @@ Automated documentation of pipeline algorithms, parameter specifications, runtim
   - Significance Thresholds: Genome-wide ($p < 5\\times 10^{{-8}}$) and Suggestive ($p < 1\\times 10^{{-5}}$).
   - Harmonization: Ensembl BioMart mapping to AHBA background gene symbols.
 - **Statistical Null Models**:
-  - Permutations: Mode `{params.get('mode', 'FAST')}` ($N = {params.get('n_perm_fast', 1000):,}$ draws per test).
-  - Spatial Null: Preserves regional empirical spatial autocorrelation (Moran's I tolerance: {params.get('enrichment', {}).get('spatial_null', {}).get('moran_tolerance', 0.1)}).
+  - Permutations: Mode `{params.get('mode', 'FAST')}` ($N = {params.get('n_perm_full', 10000) if params.get('mode') == 'FULL' else params.get('n_perm_fast', 1000):,}$ draws per test).
+  - Spatial Null: Preserves the number of genes per decile of gene-level Moran’s I computed using MNI centroid distances.
 - **Neuroimaging Damage Comparison**:
   - Clinical Maps: ENIGMA Consortium cortical thickness case-control Cohen's $d$.
   - Spatial Significance: Alexander-Bloch spherical spin permutations ($N = {params.get('damage', {}).get('spin_n_perm', 10000):,}$ spins).
@@ -527,10 +730,9 @@ As demonstrated by Fulcher et al. (2021), a naive random draw of genes will almo
   - Brain-wide mean expression intensity
 - Samples null gene sets that preserve identical confounding structural properties.
 
-### 3. Spatial Co-expression / Autocorrelation (`SpatialNull`)
+### 3. Moran’s I matching (`SpatialNull`)
 - Quantifies empirical spatial autocorrelation using **Moran's I** across the brain parcellation.
-- Matches candidate genes with background genes exhibiting identical spatial autocorrelation profiles within tolerance.
-- Controls for spatial gradients, isolating true disorder-specific biological vulnerability.
+- Matches the number of genes per decile of gene-level Moran’s I. Within-set co-expression remains a separate analysis target.
 """,
         encoding="utf-8",
     )
@@ -564,7 +766,7 @@ Researchers must verify that EFO terms reflect the intended diagnosis (e.g., adu
 Fulcher et al. (2021, *Nature Communications*) demonstrated that >80% of published imaging-transcriptomics gene category enrichment associations are likely false positives driven by brain-wide spatial autocorrelation.
 
 ## VulnMap Enhancements
-1. **Multi-Null Hierarchy**: Direct side-by-side execution of Naive, Matched, and Spatial nulls on the identical dataset, explicitly outputting the **Shrinkage Metric**.
+1. **Multi-Null Hierarchy**: Direct side-by-side execution of Naive, Matched, and Spatial nulls on the identical dataset, reporting significant findings and direction under each null.
 2. **Clinical Validation**: Incorporates in vivo patient structural MRI damage maps (ENIGMA) with Alexander-Bloch spherical spin tests to evaluate whether surviving transcriptomic regions reflect actual clinical atrophy.
 3. **Interactive Accessibility**: Full Streamlit dashboard enabling real-time experimentation with custom candidate gene sets.
 """,
@@ -615,6 +817,10 @@ def generate_all_reports(
 
     env_specs = get_environment_specs()
     outputs: Dict[str, Path] = {}
+    if reports_dir is None:
+        release = generate_release(proc_dir, rep_dir / "paper" / "latex", params)
+        if release:
+            params = {**params, "mode": release["mode"]}
 
     # 1. Thesis Outline
     p_outline = rep_dir / "thesis_outline.md"

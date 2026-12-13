@@ -4,6 +4,7 @@ Page 5: Robustness Audits, Publication Figures & Summary Tables
 """
 
 import sys
+import json
 from pathlib import Path
 
 # Add project root and src to path
@@ -27,6 +28,13 @@ st.markdown(
 )
 
 data = load_app_datasets()
+release = data["release"]
+if release:
+    st.caption(f"Analysis release {release['run_id']}")
+    st.download_button(
+        "Download release manifest", json.dumps(release, indent=2),
+        "vulnmap_release_manifest.json", "application/json",
+    )
 rob_df = data["robustness"]
 manifest = data["manifest"]
 
@@ -100,7 +108,7 @@ with tab_figs:
 
     figure_list = [
         ("fig1_data_qc", "Figure 1: AHBA Expression Quality Control & Gene Sets", "Differential stability distribution, donor coverage, and gene set sizes."),
-        ("fig2_regional_enrichment_shrinkage", "Figure 2: Regional Brain Enrichment & Null Model Shrinkage", "Topography, null model shrinkage barplot, and empirical p-value calibration."),
+        ("fig2_regional_enrichment_shrinkage", "Figure 2: Regional enrichment under three null models", "Topography, significant regions by direction, and empirical p-value distributions."),
         ("fig3_damage_alignment", "Figure 3: Risk Gene Vulnerability vs Clinical MRI Damage", "Scatter alignment, spherical spin-test null distribution, and cross-disorder effect sizes."),
         ("fig4_crossdisorder_and_celltypes", "Figure 4: Cross-Disorder Topography & Cell-Type Deconvolution", "Pairwise similarity matrix, hierarchical clustering, PCA biplot, and cell-type variance explained."),
         ("fig5_robustness_sensitivity", "Figure 5: Pipeline Robustness & Sensitivity Analyses", "GWAS threshold sensitivity, regional score preservation, and donor cross-validation."),
@@ -146,7 +154,7 @@ with tab_tables:
 
     table_files = [
         ("table1_expression_genesets_qc.csv", "Table 1: Expression & Gene Sets QC Specifications"),
-        ("table2_enrichment_shrinkage.csv", "Table 2: Regional Enrichment & Null Model Shrinkage"),
+        ("table2_enrichment_shrinkage.csv", "Table 2: Regional enrichment by null model"),
         ("table3_damage_comparison.csv", "Table 3: Damage Comparison & Spin-Test Statistics"),
         ("table4_celltype_regression.csv", "Table 4: Cell-Type Deconvolution & Regression"),
         ("table5_crossdisorder_similarity.csv", "Table 5: Cross-Disorder Pairwise Similarity"),

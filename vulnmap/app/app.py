@@ -81,6 +81,9 @@ data = load_app_datasets()
 enrich_df = data["enrichment"]
 damage_df = data["damage"]
 disorders = data["disorders"]
+release = data["release"]
+run_id = release.get("run_id", "Unversioned")
+enrichment_permutations = release.get("enrichment", {}).get("n_perm")
 
 # Header
 st.markdown('<div class="main-title">🧠 VulnMap Explorer</div>', unsafe_allow_html=True)
@@ -118,22 +121,24 @@ with col2:
     )
 
 with col3:
+    n_models = enrich_df["null_model"].nunique() if not enrich_df.empty else 0
     st.markdown(
-        """
+        f"""
         <div class="kpi-card">
-            <div class="kpi-num">4</div>
-            <div class="kpi-label">Null Models Audited</div>
+            <div class="kpi-num">{n_models}</div>
+            <div class="kpi-label">Regional gene-set nulls</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 with col4:
+    n_display = f"{enrichment_permutations:,}" if enrichment_permutations else "—"
     st.markdown(
-        """
+        f"""
         <div class="kpi-card">
-            <div class="kpi-num">10,000</div>
-            <div class="kpi-label">Permutations / Test</div>
+            <div class="kpi-num">{n_display}</div>
+            <div class="kpi-label">Enrichment draws per test</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -141,16 +146,16 @@ with col4:
 
 with col5:
     st.markdown(
-        """
+        f"""
         <div class="kpi-card">
-            <div class="kpi-num">100%</div>
-            <div class="kpi-label">Reproducible (Seed=42)</div>
+            <div class="kpi-num">{release.get("seed", "—")}</div>
+            <div class="kpi-label">Analysis seed</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-st.write("")
+st.caption(f"Analysis release {run_id}")
 
 # Scientific Overview & Hypotheses
 tab1, tab2, tab3 = st.tabs(["Scientific Hypotheses", "Pipeline Architecture", "Data & Coverage"])
@@ -165,7 +170,7 @@ with tab1:
         st.write(
             "Do disorder-associated risk genes show statistically elevated expression in specific brain "
             "regions? We evaluate whether regional enrichment survives stringent spatial autocorrelation "
-            "control (**Null Model Shrinkage**)."
+            "control using a gene-set null matched on Moran’s I."
         )
         st.info("Explore in: **1_Regional_Enrichment**")
 
@@ -203,12 +208,12 @@ with tab2:
 
     with p_cols[1]:
         st.markdown('<span class="phase-badge">Phase 3</span>', unsafe_allow_html=True)
-        st.markdown("**Enrichment & Shrinkage**")
-        st.caption("Regional z-scoring against Naive, Matched, and Spatial Co-expression null models with BH-FDR correction.")
+        st.markdown("**Regional enrichment**")
+        st.caption("Regional z-scores under size, gene-property and Moran’s I matched null models with BH-FDR correction.")
 
         st.markdown('<span class="phase-badge">Phase 4</span>', unsafe_allow_html=True)
         st.markdown("**Damage Map Alignment**")
-        st.caption("ENIGMA clinical MRI cortical thickness correlation and Alexander-Bloch spherical spin testing (10,000 perms).")
+        st.caption("ENIGMA cortical thickness correlation with Alexander–Bloch spherical spin testing.")
 
     with p_cols[2]:
         st.markdown('<span class="phase-badge">Phase 5</span>', unsafe_allow_html=True)

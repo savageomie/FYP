@@ -15,8 +15,8 @@ Automated documentation of pipeline algorithms, parameter specifications, runtim
   - Significance Thresholds: Genome-wide ($p < 5\times 10^{-8}$) and Suggestive ($p < 1\times 10^{-5}$).
   - Harmonization: Ensembl BioMart mapping to AHBA background gene symbols.
 - **Statistical Null Models**:
-  - Permutations: Mode `FAST` ($N = 1,000$ draws per test).
-  - Spatial Null: Preserves regional empirical spatial autocorrelation (Moran's I tolerance: 0.1).
+  - Permutations: Mode `FULL` ($N = 10,000$ draws per test).
+  - Spatial Null: Preserves the number of genes per decile of gene-level Moran’s I computed using MNI centroid distances.
 - **Neuroimaging Damage Comparison**:
   - Clinical Maps: ENIGMA Consortium cortical thickness case-control Cohen's $d$.
   - Spatial Significance: Alexander-Bloch spherical spin permutations ($N = 10,000$ spins).
@@ -50,10 +50,10 @@ Automated documentation of pipeline algorithms, parameter specifications, runtim
 
 | Artifact File | Size | SHA-256 (first 16 chars) |
 |---|---|---|
-| `celltype_regression_results.parquet` | 13,202 bytes | `9ed889596d3c88c0` |
-| `crossdisorder_matrix.parquet` | 64,058 bytes | `9950c13f66142835` |
-| `crossdisorder_similarity.parquet` | 12,737 bytes | `5addd93210c49f7c` |
-| `damage_comparison_results.parquet` | 10,865 bytes | `830294b223ca117e` |
-| `enrichment_results.parquet` | 247,729 bytes | `b692afd70cca268d` |
+| `celltype_regression_results.parquet` | 13,187 bytes | `6351c5d1d7e0db0d` |
+| `crossdisorder_matrix.parquet` | 64,058 bytes | `304797ab73c6811a` |
+| `crossdisorder_similarity.parquet` | 12,737 bytes | `aae456d8fc99078c` |
+| `damage_comparison_results.parquet` | 10,382 bytes | `240b825d51fde565` |
+| `enrichment_results.parquet` | 287,877 bytes | `b653b252d75264dd` |
 | `robustness_donor_results.parquet` | 4,589 bytes | `d170de817c2b233d` |
-| `robustness_threshold_results.parquet` | 6,617 bytes | `5d25271fff01fcdf` |
+| `robustness_threshold_results.parquet` | 6,634 bytes | `b20f4d4fb9026163` |

@@ -47,9 +47,10 @@ from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
+from scipy.sparse import csr_matrix
 
 from vulnmap.enrichment import bh_fdr
-from vulnmap.utils import ensure_dir, get_project_root, logger
+from vulnmap.utils import ensure_dir, get_project_root, load_disorders, logger
 
 
 # =============================================================================
@@ -318,6 +319,97 @@ def gradient_partial_similarity(
     resid = maps.values.T - X @ beta
     r = np.corrcoef(resid.T)
     return pd.DataFrame(r, index=maps.index, columns=maps.index)
+
+
+def evaluate_joint_overlap(
+    expression: pd.DataFrame,
+    genesets: Dict[str, List[str]],
+    categories: Dict[str, str],
+    n_draws: int = 5000,
+    seed: int = 42,
+    min_genes: int = 10,
+) -> Dict[str, float]:
+    """Compare the H3 contrast on mean expression maps with a joint gene-label null.
+
+    Relabel whole rows of the gene-by-disorder membership matrix together.
+    This preserves every gene-set size and all shared-gene counts, including
+    overlaps involving more than two disorders.
+    """
+    z = zscore_genes(expression.dropna(axis=1, how="all"))
+    names = sorted(genesets)
+    membership = np.column_stack([z.columns.isin(genesets[name]) for name in names])
+    keep = membership.sum(axis=0) >= min_genes
+    groups = np.array([categories.get(name, "other") for name in names])[keep]
+    membership = membership[:, keep]
+    psychiatric = np.flatnonzero(groups == "psychiatric")
+    neurodegenerative = np.flatnonzero(groups == "neurodegenerative")
+    if len(psychiatric) < 2 or not len(neurodegenerative) or n_draws < 1:
+        raise ValueError("The joint test needs two psychiatric sets, one neurodegenerative set and at least one draw.")
+
+    observed_genes = np.flatnonzero(membership.any(axis=1))
+    weights = membership[observed_genes].T.astype(float)
+    weights /= weights.sum(axis=1, keepdims=True)
+    weights = csr_matrix(weights)
+    expression_by_gene = np.ascontiguousarray(z.to_numpy().T)
+    within = np.triu_indices(len(psychiatric), k=1)
+
+    def means(gene_indices: np.ndarray) -> Tuple[float, float]:
+        corr = np.corrcoef(weights @ expression_by_gene[gene_indices])
+        mean_within = corr[np.ix_(psychiatric, psychiatric)][within].mean()
+        mean_between = corr[np.ix_(psychiatric, neurodegenerative)].mean()
+        return float(mean_within), float(mean_between)
+
+    mean_within, mean_between = means(observed_genes)
+    delta = mean_within - mean_between
+    rng = np.random.default_rng(seed)
+    null = np.array([
+        means(rng.choice(len(z.columns), size=len(observed_genes), replace=False))
+        for _ in range(n_draws)
+    ])
+    null_delta = null[:, 0] - null[:, 1]
+    if not np.isfinite(delta) or not np.isfinite(null_delta).all():
+        raise ValueError("The joint test encountered a constant gene-set expression map.")
+    q05, q95 = np.quantile(null_delta, [0.05, 0.95])
+    return {
+        "n_regions": len(z),
+        "n_background_genes": len(z.columns),
+        "n_psychiatric": len(psychiatric),
+        "n_neurodegenerative": len(neurodegenerative),
+        "mean_within_psychiatric": mean_within,
+        "mean_psych_vs_neuro": mean_between,
+        "delta_obs": delta,
+        "null_mean": float(null_delta.mean()),
+        "null_q05": float(q05),
+        "null_q95": float(q95),
+        "p_value": float((1 + np.count_nonzero(null_delta >= delta)) / (1 + n_draws)),
+        "n_draws": n_draws,
+    }
+
+
+def run_joint_overlap(
+    expression: pd.DataFrame,
+    genesets: Dict[str, List[str]],
+    donors: Dict[str, pd.DataFrame],
+    n_draws: int,
+    seed: int,
+    mirrored: bool = True,
+) -> pd.DataFrame:
+    """Release the group contrast and left-cortex/donor sensitivity checks."""
+    categories = {
+        name: cfg.get("category", "other").lower()
+        for name, cfg in load_disorders()["disorders"].items()
+    }
+    datasets = {"group_all_regions": expression} if mirrored else {}
+    datasets["group_left_cortex"] = expression.loc[expression.index.str.startswith("lh_")].dropna(axis=0, how="all")
+    for name, donor in donors.items():
+        left = donor.loc[donor.index.str.startswith("lh_")].dropna(axis=0, how="all")
+        if not left.empty:
+            datasets[f"{name}_left_cortex"] = left
+    return pd.DataFrame([
+        {"sample": name, "hemisphere_mirroring": "bidirectional" if mirrored else "none",
+         **evaluate_joint_overlap(matrix, genesets, categories, n_draws=n_draws, seed=seed)}
+        for name, matrix in datasets.items()
+    ])
 
 
 # =============================================================================

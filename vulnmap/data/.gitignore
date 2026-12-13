@@ -13,6 +13,8 @@ interim/*
 !processed/
 !processed/*.parquet
 !processed/*.csv
+!processed/release_manifest.json
+!processed/results_summary.json
 
 !README.md
 !.gitignore

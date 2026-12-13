@@ -14,15 +14,15 @@
       ]
     },
     "fig2_regional_enrichment_shrinkage": {
-      "title": "Figure 2: Regional Brain Enrichment & Null Model Shrinkage",
+      "title": "Figure 2: Regional Enrichment under Three Null Models",
       "files": {
         "png": "C:\\Users\\ochau\\OneDrive\\Desktop\\FYP\\FYP\\vulnmap\\reports\\figures\\fig2_regional_enrichment_shrinkage.png",
         "svg": "C:\\Users\\ochau\\OneDrive\\Desktop\\FYP\\FYP\\vulnmap\\reports\\figures\\fig2_regional_enrichment_shrinkage.svg"
       },
       "panels": [
         "A: Vulnerability Extremes",
-        "B: Null Model Shrinkage",
-        "C: P-value Calibration",
+        "B: Significant Regions by Null Model",
+        "C: Empirical P-value Distributions",
         "D: Topography"
       ]
     },

@@ -4,7 +4,7 @@
 # Install with: pip install -r requirements.txt
 # For conda users: see environment.yml
 #
-# Core versions are pinned to known-compatible releases.
+# Dependency bounds for the Python 3.14 profile with bundled ENIGMA data.
 # If a version fails, try unpinning (remove ==X.Y.Z) and report the issue.
 
 # --- Core scientific stack ---
@@ -30,7 +30,8 @@ seaborn>=0.12
 plotly>=5.15
 
 # --- Web app ---
-streamlit>=1.28
+streamlit>=1.57
+pyarrow>=14
 
 # --- Configuration ---
 pyyaml>=6.0

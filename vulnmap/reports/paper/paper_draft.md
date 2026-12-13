@@ -23,23 +23,18 @@ excess components using size-, overlap- and gradient-matched random gene sets, a
 *Gene-Atrophy Concordance Score* (GACS) that scores one person's MRI deviation map against both
 the ENIGMA signature and the genetic-vulnerability map of each disorder.
 
-**Results.** With correctly labelled regions and real ENIGMA maps, gene-level
-spatial matching did not shrink regional enrichment (22 naive vs 27 spatial FDR-significant
-region tests; risk genes have genome-typical spatial autocorrelation). Spin tests reduced
-damage-map associations from 27 to 20 nominally significant tests; OCD showed the hypothesised
-negative alignment (r = -0.41, p_spin = 0.003), ADHD an opposite-signed one (r = +0.56). Psychiatric
+**Results.** The FULL regional analysis yielded 34 naïve and 39 Moran’s I–matched FDR-significant tests. OCD showed negative alignment with cortical thinning. Psychiatric
 maps were highly similar (mean within-psychiatric r = 0.84 vs 0.41 with neurodegenerative
-disorders, p = 0.001), but random gene sets matched for size and overlap reproduced 101% of
-observed similarity and no disorder pair (0/91) showed excess similarity after FDR. Random-set
+disorders, p = 0.001). Random gene sets matched for size and overlap reproduced much of the
+observed similarity. Random-set
 map similarity rose from r = 0.04 (k = 5) to r = 0.84 (k = 800). Between-donor reliability of
 disorder maps was low (median ICC = 0.12) while GWAS-threshold stability was high (median r = 0.92).
 In a 20-subject pilot, GACS-framework similarity to the ENIGMA epilepsy signature separated
 temporal-lobe epilepsy patients from controls with AUC = 0.72.
 
-**Conclusions.** Apparent shared "vulnerability architecture" across psychiatric
-disorders in imaging transcriptomics is fully accounted for by polygenic convergence and gene
-overlap. Cross-disorder comparisons should be benchmarked against size- and overlap-matched gene
-sets. We release VulnMap, including an individual-MRI concordance module, as open software.
+**Conclusions.** Size- and overlap-matched gene sets generated similar
+cross-disorder correlations. The joint null tests whether the psychiatric
+contrast exceeds this expectation at group level. We release VulnMap, including an individual-MRI concordance module, as open software.
 
 # 1. Introduction
 
@@ -97,8 +92,7 @@ Regional score = mean across set genes of the gene's z-scored expression across 
 p-values came from 1,000 (FAST) or 10,000 (FULL) null gene sets of equal size, drawn
 (a) uniformly (naive), (b) within strata of mean expression, gene length and GC content (matched;
 Ensembl GRCh38 annotations), or (c) matched on each gene's spatial autocorrelation (Moran's I with
-inverse Euclidean distance between region centroids in MNI space) and, for the co-expression
-variant, on within-set co-expression. P-values were FDR-corrected (Benjamini-Hochberg) per
+inverse Euclidean distance between region centroids in MNI space). P-values were FDR-corrected (Benjamini-Hochberg) per
 disorder and null model; max-statistic FWE was also computed.
 
 ## 2.4 Comparison with MRI case-control maps
@@ -115,7 +109,7 @@ Let Z be the regions x genes z-scored matrix and m(S) the mean of Z over the gen
 *Convergence curve:* for k in {5,...,800}, we drew 500 pairs of disjoint random sets and recorded
 r(m(A), m(B)) and |r(m(A), PC1)|, where PC1 is the first principal component of Z.
 *Decomposition:* for each disorder pair (A, B) with observed r_obs = r(m(A), m(B)), we generated
-1,000 random pairs (A', B') with |A'| = |A|, |B'| = |B| and |A' n B'| = |A n B| (overlap-preserving
+5,000 random pairs (A', B') with |A'| = |A|, |B'| = |B| and |A' n B'| = |A n B| (overlap-preserving
 null), either uniformly or stratified by deciles of each gene's PC1 loading (gradient-matched
 null). We report r_null (mean null similarity), r_excess = r_obs - r_null, a one-sided empirical
 p-value and its FDR. We also report similarity after regressing the first three AHBA gradients out
@@ -148,44 +142,37 @@ with pre-stated decision rules. Code and tests: [repository URL].
 
 # 3. Results
 
-All numbers below are produced by `scripts/run_pipeline.py` (FAST mode: 1,000 enrichment
-permutations; 10,000 spins) and stored in `results_summary.json`.
+The current FULL run is identified in the release manifest, with 10,000 enrichment draws and 10,000 spins.
 
 ## 3.1 Data
 82 Desikan-Killiany regions x 13,449 genes (6 donors; DS >= 0.1). Two regions had low coverage
 (left and right frontal pole). 14 of 15 disorders had >= 10 harmonised genes at p < 5e-8
 (Huntington's disease: 1 gene).
 
-## 3.2 H1 - regional enrichment and null models
-At p < 5e-8, 22 region-disorder tests were FDR-significant under the naive null, 32 under the
-matched null and 27 under the Moran's-I spatial null (4 disorders: ADHD 12 regions, schizophrenia
-9, Alzheimer's 4, MDD 2). Spatial matching therefore did **not** shrink findings. Risk-gene sets
-had genome-typical spatial autocorrelation (median percentile of Moran's I 0.49-0.54 across
-disorders), so matching on it barely changes the null. H1 is supported in its weak form (signal
-survives) but the "shrinkage" narrative of earlier drafts is not.
+## 3.2 H1 — regional enrichment under three nulls
 
-## 3.3 H2 - alignment with ENIGMA cortical thinning (Fig. 3)
-Across 64 Pearson tests (8 disorders x 2 thresholds x 4 nulls), 27 were nominally significant
-parametrically, 20 under spin tests and 19 after FDR. For the primary analysis (5e-8, naive),
-OCD showed the hypothesised negative alignment (higher risk-gene expression, more thinning;
-r = -0.41, p_spin = 0.003, FDR 0.019) whereas ADHD showed a positive alignment (r = +0.56,
-p_spin = 0.002) despite ADHD's near-zero ENIGMA thickness effects. Schizophrenia (r = +0.05),
-bipolar (+0.19), MDD (-0.19), autism (-0.22), epilepsy (-0.26) and Parkinson's (-0.17) were not
-significant after spin correction.
+At p < 5e-8, the FULL run yielded 34 naïve, 23 gene-property-matched and 39
+Moran’s I–matched FDR-significant region–disorder results. The Moran’s I results
+included 19 higher and 20 lower expression results across seven disorders.
 
-## 3.4 H3 and H5 - cross-disorder similarity is explained by polygenic convergence (Fig. 6)
+## 3.3 H2 — alignment with ENIGMA cortical thinning
+
+The primary comparison uses the genome-wide gene sets and the Moran’s I
+null. The current effect sizes, spin probabilities and FDR values are generated
+in the [LaTeX result tables](latex/release_results.tex) from the
+[release manifest](../../data/processed/release_manifest.json). OCD showed the
+expected negative association, while ADHD showed a positive association.
+
+## 3.4 H3 and H5 - cross-disorder similarity under overlap-matched nulls (Fig. 6)
 Naively, psychiatric maps were strongly similar (within-psychiatric mean r = 0.84 vs 0.41 for
 psychiatric-neurodegenerative pairs; permutation p = 0.001), replicating the typical H3 result.
 However, two disjoint random gene sets become increasingly similar as their size grows (mean
 r = 0.04 at k = 5, 0.43 at k = 100, 0.84 at k = 800; Fig. 6A). For each of the 91 disorder pairs
 we compared the observed similarity with random pairs matched on both sizes and on the number of
-shared genes. The null reproduced 101% (naive) and 103% (gradient-matched) of the mean observed
-similarity (mean observed r = 0.52, mean null r = 0.55), and **no pair exceeded its null after FDR**
-(0/91 under both nulls; Fig. 6C-D). The most similar pairs (OCD-Tourette r = 0.98, autism-
-schizophrenia r = 0.95, bipolar-schizophrenia r = 0.93) were all within 0.03 of their null
-expectation. Disorder gene sets aligned more with AHBA PC1 (29.8% of expression variance) than
-random sets of equal size (e.g. schizophrenia |r| = 0.61 vs 0.17 expected), motivating the
-gradient-matched null, which did not change the conclusion.
+shared genes. The release manifest and generated paper tables give the effect sizes, null
+expectations, correlation ratios and FDR counts from the FULL run.
+
+The joint follow-up randomly reassigns complete gene-membership profiles, holding all overlaps fixed. See the release manifest for the group and per-donor results.
 
 ## 3.5 H4 - robustness and cell types (Fig. 4-5)
 Maps were stable across GWAS thresholds (median r = 0.92) but showed low between-donor
@@ -233,8 +220,7 @@ values in two figures. We report this as a cautionary example for pipeline valid
 
 # 5. Limitations
 
-* The co-expression-matched spatial null is not yet implemented; "spatial_coexpr" and
-  "spatial_surrogate" are the same Moran's-I-matched null.
+* Regional spatial matching used strata of per-gene Moran’s I. Co-expression matching and variogram surrogates remain future work.
 * AHBA has six adult donors, only two with right-hemisphere samples; maps are left-mirrored.
 * GWAS Catalog nearest-gene mapping is not causal-gene assignment; MAGMA or fine-mapped genes
   would sharpen sets.

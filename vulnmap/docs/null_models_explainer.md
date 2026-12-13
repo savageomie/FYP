@@ -22,7 +22,6 @@ As demonstrated by Fulcher et al. (2021), a naive random draw of genes will almo
   - Brain-wide mean expression intensity
 - Samples null gene sets that preserve identical confounding structural properties.
 
-### 3. Spatial Co-expression / Autocorrelation (`SpatialNull`)
+### 3. Moran’s I matching (`SpatialNull`)
 - Quantifies empirical spatial autocorrelation using **Moran's I** across the brain parcellation.
-- Matches candidate genes with background genes exhibiting identical spatial autocorrelation profiles within tolerance.
-- Controls for spatial gradients, isolating true disorder-specific biological vulnerability.
+- Matches the number of genes per decile of gene-level Moran’s I. Within-set co-expression remains a separate analysis target.

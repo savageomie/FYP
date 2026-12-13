@@ -13,7 +13,7 @@ Key Figures
    - Gene set sizes across disorders and GWAS thresholds (5e-8 vs 1e-5).
    - Cross-disorder gene set overlap (Jaccard similarity).
 
-2. **Figure 2: Hypothesis 1 — Regional Brain Enrichment & Null Model Shrinkage**
+2. **Figure 2: Hypothesis 1 — Regional Enrichment under Three Null Models**
    - Regional vulnerability z-score profiles across cortical & subcortical parcels.
    - Shrinkage effect: significant region count under Naive, Matched, and Spatial nulls.
    - P-value / z-score calibration comparison across null models.
@@ -38,7 +38,7 @@ Key Figures
 Summary Tables
 --------------
 - Table 1: Expression & Gene Sets QC Summary (table1_expression_genesets_qc.csv)
-- Table 2: Regional Enrichment & Null Model Shrinkage (table2_enrichment_shrinkage.csv)
+- Table 2: Regional Enrichment by Null Model (table2_enrichment_shrinkage.csv)
 - Table 3: Damage Comparison & Spin Test Statistics (table3_damage_comparison.csv)
 - Table 4: Cell-Type Deconvolution & Regression (table4_celltype_regression.csv)
 - Table 5: Cross-Disorder Pairwise Similarity (table5_crossdisorder_similarity.csv)
@@ -54,6 +54,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+
+from vulnmap.nulls import NULL_LABELS, distinct_null_results
 from scipy import stats
 from scipy.cluster import hierarchy
 from scipy.spatial.distance import squareform
@@ -70,7 +72,6 @@ from vulnmap.damage import (
     DK_ALL_REGIONS,
     DK_CORTICAL_REGIONS,
     DK_SUBCORTICAL_REGIONS,
-    compute_damage_correlation,
     load_enigma_map,
 )
 from vulnmap.utils import (
@@ -379,7 +380,7 @@ def plot_expression_and_genesets_qc(
 
 
 # =============================================================================
-# Figure 2: Hypothesis 1 — Regional Brain Enrichment & Null Model Shrinkage
+# Figure 2: Hypothesis 1 — Regional Enrichment under Three Null Models
 # =============================================================================
 
 def plot_enrichment_and_shrinkage(
@@ -408,6 +409,7 @@ def plot_enrichment_and_shrinkage(
         else:
             raise FileNotFoundError(f"Enrichment results not found at {res_file}.")
 
+    enrichment_df = distinct_null_results(enrichment_df)
     fig, axes = plt.subplots(2, 2, figsize=(15, 11))
 
     # -------------------------------------------------------------------------
@@ -458,34 +460,23 @@ def plot_enrichment_and_shrinkage(
         p_col = "p_fdr" if "p_fdr" in enrichment_df.columns else "p_empirical"
         enrichment_df[sig_col] = enrichment_df[p_col] < 0.05
 
-    shrinkage = (
-        enrichment_df.groupby(["disorder", "null_model"])[sig_col]
-        .sum()
-        .reset_index(name="n_significant")
-    )
-    shrinkage["disorder_clean"] = shrinkage["disorder"].str.replace("_", " ").str.title()
-
+    threshold_data = enrichment_df[enrichment_df["geneset_def"] == plot_df["geneset_def"].iat[0]]
+    significant = threshold_data[sig_col]
+    counts = threshold_data.assign(
+        Higher=significant & threshold_data["z"].gt(0),
+        Lower=significant & threshold_data["z"].lt(0),
+    ).groupby("null_model")[["Higher", "Lower"]].sum()
     order = ["naive", "matched", "spatial_coexpr", "spatial_surrogate"]
-    avail_models = [m for m in order if m in shrinkage["null_model"].unique()]
+    avail_models = [m for m in order if m in counts.index]
     if not avail_models:
-        avail_models = list(shrinkage["null_model"].unique())
-
-    sns.barplot(
-        data=shrinkage,
-        x="disorder_clean",
-        y="n_significant",
-        hue="null_model",
-        hue_order=avail_models,
-        palette="Blues_r",
-        edgecolor="#333333",
-        linewidth=0.6,
-        ax=ax_b,
-    )
-    ax_b.set_title("B. Null Model Shrinkage Effect (Spurious Inflation Control)", fontweight="bold", loc="left")
+        avail_models = list(counts.index)
+    counts = counts.loc[avail_models]
+    counts.index = [NULL_LABELS.get(name, name) for name in counts.index]
+    counts.plot.bar(ax=ax_b, color=["#c0392b", "#2980b9"], rot=12, edgecolor="#333333")
+    ax_b.set_title("B. Significant Regions by Null Model", fontweight="bold", loc="left")
     ax_b.set_xlabel("")
-    ax_b.set_ylabel("Significant Brain Parcels (FDR < 0.05)")
-    ax_b.legend(title="Null Model", loc="upper right")
-    ax_b.tick_params(axis="x", rotation=15)
+    ax_b.set_ylabel("Region–disorder tests (FDR < 0.05)")
+    ax_b.legend(title="Expression vs null")
 
     # -------------------------------------------------------------------------
     # Panel C: P-value Calibration / Distribution
@@ -500,7 +491,7 @@ def plot_enrichment_and_shrinkage(
         if not sub_p.empty:
             sns.kdeplot(
                 sub_p,
-                label=model,
+                label=NULL_LABELS.get(model, model),
                 color=col_color,
                 linewidth=1.8,
                 ax=ax_c,
@@ -508,7 +499,7 @@ def plot_enrichment_and_shrinkage(
             )
 
     ax_c.axhline(1.0, color="gray", linestyle="--", linewidth=0.8, label="Expected Uniform")
-    ax_c.set_title("C. Empirical P-value Calibration Across Null Models", fontweight="bold", loc="left")
+    ax_c.set_title("C. Empirical P-value Distributions", fontweight="bold", loc="left")
     ax_c.set_xlabel("Empirical P-value")
     ax_c.set_ylabel("Density")
     ax_c.legend(loc="upper right")
@@ -593,7 +584,7 @@ def plot_damage_comparison(
     r_obs = np.nan
     p_spin = np.nan
     p_param = np.nan
-    null_r = None
+    histogram = pd.DataFrame()
 
     if enrichment_df is not None and not enigma_map.empty:
         scz_df = enrichment_df[enrichment_df["disorder"] == target_disorder].copy()
@@ -609,15 +600,23 @@ def plot_damage_comparison(
 
             common = [r for r in scz_scores.index if r in enigma_scores.index]
             if len(common) >= 10:
-                corr_res = compute_damage_correlation(
-                    scz_scores.loc[common],
-                    enigma_scores.loc[common],
-                    n_perm=min(params.get("n_perm_fast", 1000), 500),
+                match = (
+                    (damage_df["disorder"] == target_disorder) & (damage_df["null_model"] == model_used)
+                    & (damage_df["geneset_def"] == gs_def) & (damage_df["corr_type"] == "pearson")
                 )
-                r_obs = corr_res.get("pearson_r", 0.0)
-                p_spin = corr_res.get("pearson_p_spin", 1.0)
-                p_param = corr_res.get("pearson_p_param", 1.0)
-                null_r = corr_res.get("null_r_pearson")
+                if match.any():
+                    result = damage_df.loc[match].iloc[0]
+                    r_obs, p_spin, p_param = result["r"], result["p_spin"], result["p_param"]
+                    path = get_project_root() / "data" / "processed" / "damage_spin_histograms.csv"
+                    if path.is_file():
+                        bins = pd.read_csv(path)
+                        histogram = bins.loc[
+                            (bins["disorder"] == target_disorder) & (bins["null_model"] == model_used)
+                            & (bins["geneset_def"] == gs_def) & (bins["measure"] == "cortical_thickness")
+                            & np.isclose(bins["r"], r_obs) & np.isclose(bins["p_spin"], p_spin)
+                        ]
+                else:
+                    r_obs, p_param = stats.pearsonr(scz_scores.loc[common], enigma_scores.loc[common])
 
                 x_vals = scz_scores.loc[common].values
                 y_vals = enigma_scores.loc[common].values
@@ -651,40 +650,28 @@ def plot_damage_comparison(
     # Panel B: Alexander-Bloch Spin Test Permutation Null Distribution
     # -------------------------------------------------------------------------
     ax_b = axes[1]
-    if null_r is None:
-        ax_b.text(0.5, 0.5, "Spin-test null not available\n(run Phase 4 on real data)", ha="center", va="center")
-        null_r = np.array([])
-
-    if len(null_r):
-      sns.histplot(
-        null_r,
-        bins=35,
-        kde=True,
-        color="#7f8c8d",
-        edgecolor="white",
-        linewidth=0.5,
-        ax=ax_b,
-      )
-    ax_b.axvline(
-        r_obs,
-        color="#c0392b",
-        linewidth=2.0,
-        linestyle="--",
-        label=f"Observed r = {r_obs:.2f}\n(p_spin = {p_spin:.4f})",
-    )
+    if histogram.empty:
+        ax_b.text(0.5, 0.5, "Released spin distribution unavailable", ha="center", va="center")
+    else:
+        ax_b.stairs(histogram["count"], np.r_[histogram["bin_left"], histogram["bin_right"].iat[-1]],
+                    fill=True, color="#7f8c8d")
+    if np.isfinite(r_obs):
+        ax_b.axvline(r_obs, color="#c0392b", linewidth=2.0, linestyle="--",
+                     label=f"Observed r = {r_obs:.2f}")
+        ax_b.legend(loc="upper right")
     ax_b.axvline(0, color="gray", linestyle=":", linewidth=0.8)
     ax_b.set_title("B. Spherical Spin Permutation Null Distribution", fontweight="bold", loc="left")
     ax_b.set_xlabel("Spin Null Correlation (r)")
     ax_b.set_ylabel("Permutation Count")
-    ax_b.legend(loc="upper right")
 
     # -------------------------------------------------------------------------
     # Panel C: Multi-Disorder Damage Alignment Effect Sizes
     # -------------------------------------------------------------------------
     ax_c = axes[2]
     pearson_sub = damage_df[damage_df["corr_type"] == "pearson"].copy() if "corr_type" in damage_df.columns else damage_df.copy()
-    if len(pearson_sub) > 10:
-        pearson_sub = pearson_sub.head(10)
+    primary = (pearson_sub["null_model"] == "spatial_coexpr") & (pearson_sub["geneset_def"] == "catalog_5e8")
+    if primary.any():
+        pearson_sub = pearson_sub.loc[primary]
 
     p_col_spin = "p_spin" if "p_spin" in pearson_sub.columns else "pearson_p_spin"
     p_vals = pearson_sub[p_col_spin] if p_col_spin in pearson_sub.columns else pd.Series([0.5] * len(pearson_sub), index=pearson_sub.index)
@@ -1120,11 +1107,17 @@ def generate_all_tables(
             p_col = "p_fdr" if "p_fdr" in en_df.columns else "p_emp"
             en_df[sig_col] = en_df[p_col] < 0.05
 
+        en_df = distinct_null_results(en_df).assign(
+            significant_higher=en_df[sig_col] & en_df["z"].gt(0),
+            significant_lower=en_df[sig_col] & en_df["z"].lt(0),
+        )
         t2_df = (
             en_df.groupby(["disorder", "geneset_def", "null_model"])
             .agg(
                 total_regions=("region", "count"),
                 significant_fdr=(sig_col, "sum"),
+                significant_higher=("significant_higher", "sum"),
+                significant_lower=("significant_lower", "sum"),
                 mean_z=("z", "mean"),
                 max_z=("z", "max"),
                 min_z=("z", "min"),
@@ -1225,8 +1218,8 @@ def generate_all_figures(
     logger.info("Generating Figure 1: Pipeline Overview & Data QC...")
     fig1_paths = plot_expression_and_genesets_qc(params=params, output_dir=output_dir)
 
-    # 2. Figure 2: Hypothesis 1 — Regional Brain Enrichment & Null Model Shrinkage
-    logger.info("Generating Figure 2: Regional Enrichment & Null Model Shrinkage...")
+    # 2. Figure 2: Hypothesis 1 — Regional Enrichment under Three Null Models
+    logger.info("Generating Figure 2: Regional Enrichment by Null Model...")
     fig2_paths = plot_enrichment_and_shrinkage(params=params, output_dir=output_dir)
 
     # 3. Figure 3: Hypothesis 2 — Risk Gene Vulnerability vs Clinical MRI Damage
@@ -1255,9 +1248,9 @@ def generate_all_figures(
                 "panels": ["A: Differential Stability", "B: Regional Coverage", "C: Gene Set Sizes", "D: Jaccard Overlap"],
             },
             "fig2_regional_enrichment_shrinkage": {
-                "title": "Figure 2: Regional Brain Enrichment & Null Model Shrinkage",
+                "title": "Figure 2: Regional Enrichment under Three Null Models",
                 "files": {k: str(v) for k, v in fig2_paths.items()},
-                "panels": ["A: Vulnerability Extremes", "B: Null Model Shrinkage", "C: P-value Calibration", "D: Topography"],
+                "panels": ["A: Vulnerability Extremes", "B: Significant Regions by Null Model", "C: Empirical P-value Distributions", "D: Topography"],
             },
             "fig3_damage_alignment": {
                 "title": "Figure 3: Risk Gene Vulnerability vs Clinical MRI Neuroimaging Damage",

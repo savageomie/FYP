@@ -39,23 +39,17 @@ enrichment:
     - "naive"
     - "matched"
     - "spatial_coexpr"
-    - "spatial_surrogate"
   fdr_method: "fdr_bh"                    # Benjamini-Hochberg
   fdr_alpha: 0.05
   matched_null:
     n_bins_length: 5                       # Quantile bins for gene length
     n_bins_gc: 5                           # Quantile bins for GC content
     n_bins_expr: 5                         # Quantile bins for mean expression
-  spatial_null:
-    moran_tolerance: 0.1                   # Tolerance for Moran's I matching
-    coexpr_tolerance: 0.1                  # Tolerance for co-expression matching
-    brainsmash_kwargs:                     # brainsmash.mapgen.Base parameters
-      ns: 500
-      knn: 1000
 
 # --- Phase 4: Damage Maps ---
 damage:
   spin_n_perm: 10000
+  run_brainsmash: false                   # Released cortical comparisons use spherical spins
   spin_test_type: "vasa"                  # Spin test implementation
   custom_atrophy_dir: "data/raw/atrophy"  # User-supplied atrophy CSVs
 
@@ -64,6 +58,8 @@ celltypes:
   marker_file: "data/raw/celltype_markers.csv"  # User must supply
 crossdisorder:
   category_test_n_perm: 10000             # Permutations for H3 test
+convergence:
+  pair_draws: 1000                         # Draws per pair for the overlap-matched analysis
 robustness:
   leave_one_donor_out: true
   subsample_repeats: 100                  # For gene-set size effect

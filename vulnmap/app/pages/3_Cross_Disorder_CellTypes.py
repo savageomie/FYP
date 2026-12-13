@@ -32,6 +32,22 @@ st.markdown(
 )
 
 data = load_app_datasets()
+joint_results = data["release"].get("joint_overlap", {})
+if joint_results:
+    with st.expander("Does size and overlap account for the psychiatric contrast?"):
+        joint = pd.DataFrame([row for samples in joint_results.values() for row in samples])
+        st.caption(
+            f"Release {data['release']['run_id']} · Jointly relabels genes while preserving every set size and overlap. "
+            "The p-values test the contrast on mean-expression maps against this null."
+        )
+        display = joint[["sample", "hemisphere_mirroring", "n_regions", "delta_obs", "null_mean", "p_value", "n_draws"]]
+        st.dataframe(display, hide_index=True, width="stretch")
+        st.download_button(
+            "Download joint overlap results",
+            joint.assign(release_id=data["release"]["run_id"]).to_csv(index=False),
+            "vulnmap_joint_overlap.csv",
+            "text/csv",
+        )
 sim_df = data["crossdisorder_sim"]
 mat_df = data["crossdisorder_mat"]
 celltypes_df = data["celltypes"]

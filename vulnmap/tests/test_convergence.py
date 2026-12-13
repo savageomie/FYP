@@ -109,3 +109,17 @@ def test_pipeline_writes_outputs(gradient_expression, tmp_path):
     assert len(res["pairs"]) == 3 * 2  # 3 pairs x 2 nulls
     assert (tmp_path / "convergence_pairs.csv").exists()
     assert set(res["pairs"]["null"]) == {"naive", "gradient_matched"}
+
+
+def test_joint_overlap_keeps_shared_sets_identical():
+    from vulnmap.convergence import evaluate_joint_overlap
+
+    rng = np.random.default_rng(19)
+    genes = [f"g{i}" for i in range(18)]
+    expression = pd.DataFrame(rng.normal(size=(12, len(genes))), columns=genes)
+    gene_sets = {name: genes[:10] for name in ("a", "b", "c")}
+    categories = {"a": "psychiatric", "b": "psychiatric", "c": "neurodegenerative"}
+    result = evaluate_joint_overlap(expression, gene_sets, categories, n_draws=40)
+    assert np.isclose(result["delta_obs"], 0)
+    assert np.isclose(result["null_mean"], 0)
+    assert result["p_value"] == 1

@@ -235,3 +235,23 @@ class TestDamageQC:
     def test_qc_report_empty(self):
         report = damage_qc_report(pd.DataFrame())
         assert "No damage map comparisons available" in report
+
+
+
+def test_cached_spin_null_matches_scalar_correlations():
+    from scipy import stats
+
+    coords = get_desikan_killiany_spherical_coords()
+    rng = np.random.default_rng(42)
+    scores = pd.Series(rng.normal(size=len(coords)), index=coords.index)
+    damage = pd.Series(rng.normal(size=len(coords)), index=coords.index)
+    permutations = spin_test_permutations(coords.values, n_perm=25, seed=5)
+    expected = np.array([stats.pearsonr(scores.iloc[i], damage).statistic for i in permutations])
+    cache = {}
+    result = compute_damage_correlation(scores, damage, coords, n_perm=25, seed=5,
+                                        spin_cache=cache, run_brainsmash=False)
+    repeated = compute_damage_correlation(scores, -damage, coords, n_perm=25, seed=5,
+                                          spin_cache=cache, run_brainsmash=False)
+    np.testing.assert_allclose(result["null_r_pearson"], expected, atol=1e-12)
+    np.testing.assert_allclose(repeated["null_r_pearson"], -expected, atol=1e-12)
+    assert len(cache) == 1

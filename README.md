@@ -8,24 +8,26 @@
 
 ## 🏛️ Project Architecture
 
-This repository contains two interconnected components:
+The Streamlit Explorer is the main application. The React notebook viewer accompanies the methods.
 
 1. **`vulnmap/` — Core Computational Neuroscience Pipeline & Streamlit Explorer:**
    - Publication-grade Python research package (`src/vulnmap/`) implementing Phases 1 through 8.
-   - Robust null model framework: **Naive**, **Matched**, and **Spatially Aware** null models.
+   - Robust null model framework: **Size-matched**, **gene-property-matched**, and **Moran’s I–matched** regional gene-set nulls.
    - Neuroimaging integration with **ENIGMA Toolbox** and Alexander-Bloch spherical spin tests.
-   - Comprehensive test suite (118 passed unit tests).
+   - Python test suite for the analysis and app services.
    - 300 DPI publication figures (`reports/figures/`) and LaTeX tables (`reports/tables/`).
    - Interactive local **Streamlit Web Application** (`vulnmap/app/app.py`).
    - Full documentation in [`vulnmap/README.md`](vulnmap/README.md).
 
-2. **`src/` — React / Vite Interactive Notebook & Project Presentation Viewer:**
-   - Web interface presenting the methodology, scientific rationale, and interactive pipeline notebooks.
+2. **`src/` — React / Vite Expression Notebook Viewer:**
+   - Web interface presenting the first expression-processing notebook, with a downloadable notebook file.
    - Built with React 19, TypeScript, Vite, Tailwind CSS, and Lucide Icons.
 
 ---
 
 ## 🚀 Quick Start
+
+For the cache-free Streamlit demo, use the [fresh clone instructions](vulnmap/README.md#run-the-explorer-from-a-fresh-clone).
 
 ### 1. Run the VulnMap Computational Neuroscience Pipeline & Streamlit App
 

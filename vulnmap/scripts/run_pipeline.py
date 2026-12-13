@@ -173,9 +173,10 @@ def phase_robustness(params, summary):
 def phase_convergence(params, summary):
     from vulnmap.convergence import convergence_summary, run_convergence_analysis
 
-    n = 1000 if params.get("mode", "FAST").upper() == "FAST" else 5000
+    n = params.get("convergence", {}).get("pair_draws", 1000)
     res = run_convergence_analysis(n_draws=n, seed=params.get("seed", 42))
     s = convergence_summary(res)
+    s["n_draws"] = n
     curve = res["curve"]
     s["curve"] = curve.to_dict(orient="records")
     al = res["alignment"]
@@ -212,7 +213,7 @@ def phase_figures(params, summary):
 
 def phase_report(params, summary):
     from vulnmap.report import generate_all_reports
-    generate_all_reports()
+    generate_all_reports(params=params)
 
 
 def main():
@@ -227,10 +228,11 @@ def main():
         params["mode"] = "FULL"
     set_global_seed(params.get("seed", 42))
     summary = _load_summary()
-    summary["mode"] = params["mode"]
-    summary["n_perm"] = get_n_perm(params)
-
     phases = [args.only] if args.only else PHASES[PHASES.index(args.start):]
+    if "enrichment" in phases:
+        summary["mode"] = params["mode"]
+        summary["n_perm"] = get_n_perm(params)
+        summary["seed"] = params["seed"]
     for ph in phases:
         t = time.time()
         logger.info(f"===== Phase: {ph} =====")

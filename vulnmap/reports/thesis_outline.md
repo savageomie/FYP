@@ -2,7 +2,7 @@
 
 **Project Title:** Mapping Regional Human Brain Vulnerability from Risk-Gene Expression & Spatially Aware Null Models  
 **Framework:** VulnMap  
-**Date Generated:** 2026-12-05 13:51:52  
+**Date Generated:** 2026-12-09 01:18:38  
 
 ---
 
@@ -22,10 +22,10 @@
 - **2.1 AHBA Microarray Processing**: Detailed description of 6 post-mortem adult donors, scaled robust sigmoid (SRS) normalization, and probe selection by differential stability (DS >= 0.1).
 - **2.2 Parcellation Architecture**: Structural Desikan-Killiany parcellation (68 cortical parcels + 14 subcortical nuclei = 82 anatomical units) aligned directly with ENIGMA clinical damage maps.
 - **2.3 Polygenic Risk Gene Sets**: GWAS Catalog extraction, MAGMA gene-level scoring, and threshold definitions (genome-wide $5\times 10^{-8}$ vs suggestive $1\times 10^{-5}$).
-- **2.4 Spatial Null Models & The Shrinkage Framework**:
+- **2.4 Regional Gene-Set Null Models**:
   - *Naive Null*: Uniform permutation across the genome.
   - *Matched Null*: Stratification by gene length, GC content, and mean brain expression.
-  - *Spatial Co-expression Null*: Sampling preserving empirical inter-regional spatial autocorrelation (Moran's I matching).
+  - *Moran’s I–Matched Null*: Sampling preserving empirical inter-regional spatial autocorrelation (Moran's I matching).
 - **2.5 Alexander-Bloch Spherical Spin Tests**: Geodesic rotation on the sphere to evaluate cortical damage alignment while preserving spatial topology.
 - **2.6 Cellular Deconvolution & Cross-Disorder Structure**: Cell-type regression against canonical marker profiles, hierarchical clustering (average linkage), and PCA decomposition.
 
@@ -33,7 +33,7 @@
 
 ## Chapter 3: Results
 - **3.1 AHBA Data Quality Control & Differential Stability**: Retention of high-stability genes, donor coverage uniformity, and GWAS polygenic overlap.
-- **3.2 Hypothesis 1 Results — Null Model Shrinkage Audit**: Quantifying the collapse of spurious significance from Naive to Spatial Co-expression nulls across disorders.
+- **3.2 Hypothesis 1 Results — Regional Null Comparison**: Reporting higher and lower expression results by null and disorder.
 - **3.3 Hypothesis 2 Results — Neuroimaging Damage Map Alignment**: Empirical correlation between transcriptomic vulnerability and ENIGMA cortical thinning; spin-test statistical evaluation.
 - **3.4 Hypothesis 3 Results — Cross-Disorder Shared Architectures**: Pairwise correlation matrices, clustering of psychiatric vs neurodegenerative disorders, and dominant principal components of brain vulnerability.
 - **3.5 Cellular Deconvolution**: Variance explained ($R^2$) by cell classes (Astrocytes, Microglia, Excitatory, Inhibitory, Endothelial) and residual vulnerability preservation.
